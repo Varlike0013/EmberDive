@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://data/enemies/EnemyData.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = "stone_golem"
+name = "石像鬼"
+tier = "精英"
+max_hp = 140
+physical_power = 11
+armor = 8
+armor_type = "重甲"
+arcane_power = 4
+resistance = 6
+intent = Array[Dictionary]([{
+"type": "攻击",
+"value": 14
+}, {
+"type": "格挡",
+"value": 10
+}, {
+"arcane": 6,
+"physical": 8,
+"type": "混合"
+}])
+tags = Array[String](["构造", "混合", "高护甲", "重甲"])
+art_key = "enemy_stone_golem"

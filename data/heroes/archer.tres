@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="ArcherData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/heroes/ArcherData.gd" id="1_archer"]
+
+[resource]
+script = ExtResource("1_archer")
+id = "archer"
+name = "弓手"
+role = "远程输出"
+level = 1
+max_hp = 45
+physical_power = 12
+armor = 1
+armor_type = "无甲"
+arcane_power = 2
+resistance = 1
+preferred_slot = "后排"
+passive = "archer_arrows"
+passive_desc = "回合开始获 2 支箭矢；攻击叠加命中层数，每层使下一支箭伤害 +5%"
+cards = Array[String](["long_shot", "volley", "pierce", "mark"])
+cards_per_turn = 2
+carry_min = 2
+carry_max = 4
+action_points_per_turn = 2
+equip_slots = 2
+stress_cap = 100
+frail_debuff = "frail"
+tags = Array[String](["物理系", "后排", "远程", "爆发"])
+art_key = "hero_archer"
+arrows_per_turn = 2
+hit_damage_per_stack = 0.05

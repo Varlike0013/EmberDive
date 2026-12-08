@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ArcherCardData" format=3]
+
+[ext_resource type="Script" path="res://data/cards/ArcherCardData.gd" id="1_archer_card"]
+
+[resource]
+script = ExtResource("1_archer_card")
+id = "volley"
+name = "连射"
+owner_hero_id = "archer"
+damage = Array[Dictionary]([{
+"type": "物理",
+"value": 5
+}, {
+"type": "物理",
+"value": 5
+}, {
+"type": "物理",
+"value": 5
+}])
+cost = 2
+position = "后排"
+effect_id = "volley"
+value = 5
+tags = Array[String](["单体", "多段", "物理", "攻击", "箭矢"])
+rarity = "稀有"
+mastery_per_point = 1
+range = 4
+art_key = "card_archer_volley"

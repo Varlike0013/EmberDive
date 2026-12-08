@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ArcherCardData" format=3]
+
+[ext_resource type="Script" path="res://data/cards/ArcherCardData.gd" id="1_archer_card"]
+
+[resource]
+script = ExtResource("1_archer_card")
+arrow_cost = 0
+id = "mark"
+name = "标记"
+owner_hero_id = "archer"
+unlock_level = 3
+type = "技能"
+cost = 0
+effect_id = "mark"
+value = 5
+keywords = Array[String](["标记"])
+tags = Array[String](["单体", "减益"])
+mastery_per_point = 3
+range = 4
+art_key = "card_archer_mark"

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://data/cards/CardData.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = "pickpocket"
+name = "扒窃"
+owner_hero_id = "rogue"
+unlock_level = 2
+type = "技能"
+cost = 0
+effect_id = "pickpocket"
+value = 8
+tags = Array[String](["单体", "抽牌"])
+rarity = "稀有"
+mastery_per_point = 4
+range = 2
+art_key = "card_rogue_pickpocket"

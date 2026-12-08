@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://data/enemies/EnemyData.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = "skeleton"
+name = "骷髅兵"
+max_hp = 70
+physical_power = 6
+armor = 3
+resistance = 1
+intent = Array[Dictionary]([{
+"type": "攻击",
+"value": 8
+}, {
+"type": "格挡",
+"value": 5
+}, {
+"type": "攻击",
+"value": 8
+}])
+tags = Array[String](["亡灵", "单段", "物理"])
+art_key = "enemy_skeleton"

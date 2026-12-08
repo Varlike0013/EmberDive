@@ -1,0 +1,9 @@
+res://scenes/Battle/BattleScene.tscn
+res://scenes/Battle/BattleScene.gd
+res://tests/TestRunner.gd
+res://scenes/Battle/Test.tscn
+res://data/cards/CardData.gd
+res://data/enemies/EnemyData.gd
+res://entities/enemies/Enemy.gd
+res://entities/heroes/Hero.gd
+res://entities/heroes/Archer.gd

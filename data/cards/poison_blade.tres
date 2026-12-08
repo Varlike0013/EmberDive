@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://data/cards/CardData.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = "poison_blade"
+name = "毒刃"
+owner_hero_id = "rogue"
+type = "技能"
+damage = Array[Dictionary]([{
+"type": "真实",
+"value": 4
+}])
+effect_id = "poison_blade"
+value = 4
+keywords = Array[String](["流血"])
+tags = Array[String](["单体", "持续", "真实", "减益"])
+mastery_per_point = 1
+range = 2
+art_key = "card_rogue_poison_blade"

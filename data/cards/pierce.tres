@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ArcherCardData" format=3]
+
+[ext_resource type="Script" path="res://data/cards/ArcherCardData.gd" id="1_archer_card"]
+
+[resource]
+script = ExtResource("1_archer_card")
+id = "pierce"
+name = "穿甲"
+owner_hero_id = "archer"
+unlock_level = 2
+damage = Array[Dictionary]([{
+"type": "物理",
+"value": 8
+}])
+position = "后排"
+effect_id = "pierce"
+value = 8
+tags = Array[String](["单体", "单段", "物理", "攻击", "箭矢"])
+mastery_per_point = 3
+range = 4
+art_key = "card_archer_pierce"

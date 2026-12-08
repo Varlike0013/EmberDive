@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="RogueData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/heroes/RogueData.gd" id="1_rogue"]
+
+[resource]
+script = ExtResource("1_rogue")
+id = "rogue"
+name = "盗贼"
+role = "灵活输出"
+level = 1
+max_hp = 52
+physical_power = 11
+armor = 3
+armor_type = "轻甲"
+arcane_power = 3
+resistance = 2
+preferred_slot = "任意"
+passive = "rogue_gold_chance"
+passive_desc = "攻击概率获金币；对重甲额外 15% 无视护甲伤害"
+cards = Array[String](["backstab", "dodge", "poison_blade", "pickpocket"])
+cards_per_turn = 3
+carry_min = 2
+carry_max = 4
+action_points_per_turn = 2
+equip_slots = 2
+stress_cap = 100
+frail_debuff = "frail"
+tags = Array[String](["物理系", "后排", "敏捷", "持续伤害"])
+art_key = "hero_rogue"
+gold_chance = 0.3
+gold_amount = 3
+heavy_armor_bonus = 0.15

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://data/cards/CardData.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = "dodge"
+name = "闪避"
+owner_hero_id = "rogue"
+type = "技能"
+target = "自身"
+effect_id = "dodge"
+value = 8
+tags = Array[String](["自身", "守护"])
+mastery_per_point = 4
+art_key = "card_rogue_dodge"

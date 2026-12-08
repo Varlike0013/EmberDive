@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://data/cards/CardData.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = "backstab"
+name = "背刺"
+owner_hero_id = "rogue"
+damage = Array[Dictionary]([{
+"type": "物理",
+"value": 11
+}])
+effect_id = "backstab"
+value = 11
+tags = Array[String](["单体", "单段", "物理", "攻击"])
+mastery_per_point = 4
+range = 2
+art_key = "card_rogue_backstab"
