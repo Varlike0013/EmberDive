@@ -24,6 +24,11 @@ MetaState="*res://autoload/MetaState.gd"
 GameState="*res://autoload/GameState.gd"
 RunManager="*res://autoload/RunManager.gd"
 
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

@@ -1,4 +1,4 @@
-# 余烬深潜（Ember Dive）— 设计方向草案
+# 余烬潜渊（Ember Dive）— 设计方向草案
 
 > 状态：讨论稿 v0.4（取代 v0.3）
 > 目标引擎：Godot 4.x（2D，GDScript）

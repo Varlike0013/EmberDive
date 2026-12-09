@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://cexnaall0yv4q"]
+
+[ext_resource type="Script" uid="uid://c3g8nopdtaj2l" path="res://scenes/Battle/HandZone.gd" id="1_hand_zone"]
+
+[node name="HandZone" type="Control" unique_id=903892271]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 3
+anchors_preset = 0
+size_flags_horizontal = 3
+script = ExtResource("1_hand_zone")

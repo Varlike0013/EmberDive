@@ -16,6 +16,13 @@ func run() -> Array:
 
 	_mark(stats, is_equal_approx(rogue_data.heavy_armor_bonus, 0.15), "盗贼破甲系数")
 	_mark(stats, Database.get_card("long_shot").tags.has("箭矢"), "远射带箭矢 tag")
+	var tag_db_script := load("res://scripts/TagInfoDB.gd") as Script
+	var tag_db = tag_db_script.new()
+	var arrow_desc: String = tag_db.call("describe", "箭矢")
+	_mark(stats, arrow_desc.contains("1 层") and arrow_desc.contains("+5%"), "TAG 文案由 JSON 模板与数值组合")
+	var arrow_template: String = tag_db.call("template_of", "箭矢")
+	var arrow_values: Array = tag_db.call("values_of", "箭矢")
+	_mark(stats, arrow_template.contains("%s") and arrow_values.size() == 2, "TAG 模板与数值分离")
 
 	var archer := Archer.new(archer_data)
 	var long_shot := Database.get_card("long_shot")
@@ -69,7 +76,9 @@ func run() -> Array:
 		_mark(stats, battle_hand.size() == 5, "首回合供牌 5 张")
 		var bg := battle.find_child("Background", true, false) as TextureRect
 		_mark(stats, bg != null and bg.texture != null and bg.texture.get_size() == Vector2(1280, 720), "背景占位图已加载且尺寸正确")
-		_mark(stats, (battle.get("_battle_line") as HBoxContainer) != null, "战场为动态单线")
+		var player_container := battle.get_node_or_null("Midlayer/MarginContainer/Control/PlayerCust") as HBoxContainer
+		var enemy_container := battle.get_node_or_null("Midlayer/MarginContainer/Control/EnemyCust") as HBoxContainer
+		_mark(stats, player_container != null and enemy_container != null, "战场绑定场景中的双方区域")
 		var hero_rows: Dictionary = battle.get("_hero_rows")
 		var enemy_rows: Dictionary = battle.get("_enemy_rows")
 		_mark(stats, hero_rows.has("前排") and hero_rows.has("后排"), "我方前后排按单位动态生成")
@@ -83,18 +92,55 @@ func run() -> Array:
 		_mark(stats, Database.get_card("long_shot").range == 4, "远射射程为 4")
 		var hero_panels: Dictionary = battle.get("_hero_panels")
 		var enemy_panels: Dictionary = battle.get("_enemy_panels")
-		var hero_portrait := (hero_panels[battle_party[0]] as Dictionary).get("portrait") as TextureRect
-		var enemy_portrait := (enemy_panels[battle_enemies[0]] as Dictionary).get("portrait") as TextureRect
-		_mark(stats, hero_portrait != null and hero_portrait.texture != null and hero_portrait.texture.get_size() == Vector2(256, 256), "盗贼立绘占位图已加载")
-		_mark(stats, enemy_portrait != null and enemy_portrait.texture != null and enemy_portrait.texture.get_size() == Vector2(256, 256), "骷髅立绘占位图已加载")
-		var pos_label := (hero_panels[battle_party[0]] as Dictionary).get("pos") as Label
-		_mark(stats, pos_label != null and pos_label.text == "距中 1", "卡面只显示离中点距离")
+		var hero_card := (hero_panels[battle_party[0]] as Dictionary).get("node") as UnitCard
+		var enemy_card := (enemy_panels[battle_enemies[0]] as Dictionary).get("node") as UnitCard
+		_mark(stats, hero_card != null and hero_card.portrait_texture() != null and hero_card.portrait_texture().get_size() == Vector2(256, 256), "盗贼立绘占位图已加载")
+		_mark(stats, enemy_card != null and enemy_card.portrait_texture() != null and enemy_card.portrait_texture().get_size() == Vector2(256, 256), "骷髅立绘占位图已加载")
+		_mark(stats, hero_card != null and hero_card.get_pos_text() == "距中 1", "卡面只显示离中点距离")
 		var end_button := battle.get("_end_turn_button") as Button
-		_mark(stats, end_button != null and is_equal_approx(end_button.anchor_left, 1.0) and is_equal_approx(end_button.anchor_top, 0.5), "结束回合锚定右侧中点")
+		_mark(stats, end_button != null and end_button.name == "Next" and is_equal_approx(end_button.offset_top, 454.0), "结束回合按钮使用场景原坐标")
 		_mark(stats, is_equal_approx(float(battle.get("hand_fan_angle")), 3.0), "扇形弧度可配置")
 		var hand_control := battle.get("_hand_box") as Control
 		var first_hand_card := hand_control.get_child(0) as Control
 		_mark(stats, first_hand_card != null and absf(first_hand_card.rotation) > 0.0, "手牌按弧度旋转")
+		var bound_owner := first_hand_card.get("card_owner") as Hero
+		_mark(stats, bound_owner != null, "手牌绑定来源角色")
+		if bound_owner != null:
+			_mark(stats, int(first_hand_card.call("owner_ap")) == bound_owner.ap and int(first_hand_card.call("owner_attack")) == bound_owner.data.physical_power, "手牌可读取角色行动点与攻击力")
+		var cost_card_node: Control = null
+		for child in hand_control.get_children():
+			var child_card := child.get("card") as CardData
+			if child_card != null and child_card.cost > 0 and child.get("card_owner") != null:
+				cost_card_node = child as Control
+				break
+		if cost_card_node != null:
+			var cost_owner := cost_card_node.get("card_owner") as Hero
+			var ap_before: int = cost_owner.ap
+			cost_owner.ap = 0
+			cost_card_node.call("refresh_owner_state")
+			var cost_label := cost_card_node.get_node("CardDesign/CostRegion/Cost") as Label
+			_mark(stats, cost_label.modulate.r > 0.9 and cost_label.modulate.g < 0.4, "行动点不足时费用数字变红")
+			cost_owner.ap = ap_before
+			cost_card_node.call("refresh_owner_state")
+		var source_marker := battle.get_node_or_null("Midlayer/MarginContainer/Control/SourceMarker") as Label
+		_mark(stats, source_marker != null, "来源箭头标记存在")
+		if source_marker != null and bound_owner != null:
+			battle.call("_show_source_marker", bound_owner)
+			_mark(stats, source_marker.visible, "悬停时显示来源角色箭头")
+			battle.call("_hide_source_marker")
+			_mark(stats, not source_marker.visible, "移开手牌后隐藏箭头")
+		var discard_zone := battle.get("_discard_zone") as Control
+		var hand_status := battle.get("_hand_status_label") as Label
+		_mark(stats, discard_zone != null and hand_status != null and hand_status.text.contains("5"), "丢弃区与手牌数量显示已绑定")
+		if discard_zone != null:
+			var zone_rect := discard_zone.get_global_rect()
+			_mark(stats, bool(battle.call("_is_over_discard_zone", zone_rect.position + zone_rect.size * 0.5)), "丢弃区命中检测")
+		var discard_target := battle_hand[0] as CardData
+		var hand_before_discard: int = (battle.get("hand") as Array).size()
+		battle.call("_discard_card", discard_target)
+		_mark(stats, (battle.get("hand") as Array).size() == hand_before_discard - 1, "卡牌可拖入丢弃区丢弃")
+		(battle.get("hand") as Array).append(discard_target)
+		battle.call("_rebuild_hand")
 		var card_sizes: Array[String] = []
 		for child in hand_control.get_children():
 			card_sizes.append(str((child as Control).size))
@@ -103,11 +149,63 @@ func run() -> Array:
 			if size_text != card_sizes[0]:
 				sizes_consistent = false
 		_mark(stats, sizes_consistent, "所有手牌尺寸一致")
-		var info_panel := battle.get("_card_info_panel") as PanelContainer
-		_mark(stats, info_panel != null, "右侧 tag 信息栏存在")
-		var info_body := battle.get("_card_info_body") as Label
-		battle.call("_update_card_info", Database.get_card("long_shot"))
-		_mark(stats, info_body != null and info_body.text.contains("箭矢"), "箭矢 tag 显示说明")
+		var detail_card := battle.get("_detail_card") as HandCardInfo
+		_mark(stats, detail_card != null, "右键详情卡存在")
+		var ui_control := battle.get_node("UI/Control") as Control
+		_mark(stats, ui_control != null and ui_control.get_child_count() == 1, "右键不新建详情卡")
+		battle.call("_show_card_detail", Database.get_card("long_shot"))
+		_mark(stats, ui_control.get_child_count() == 1, "右键仅更新 UI 层详情卡")
+		_mark(stats, detail_card.visible and ui_control.visible and detail_card.tag_details_text().contains("箭矢"), "HandCardInfo TagRegion 显示箭矢说明")
+		battle.call("_hide_card_detail")
+		_mark(stats, not detail_card.visible and not ui_control.visible, "详情卡可关闭")
+		var info_scene := load("res://scenes/Battle/HandCardInfo.tscn") as PackedScene
+		var standalone_info := info_scene.instantiate() as HandCardInfo
+		standalone_info.call("_ready")
+		var info_card := Database.get_card("long_shot")
+		standalone_info.setup(info_card)
+		_mark(stats, standalone_info.display_text().contains("远射") and standalone_info.tag_details_text().contains("箭矢"), "HandCardInfo 场景可单独实例化")
+		_mark(stats, standalone_info.tag_line_count() == info_card.tags.size(), "每个 tag 生成一行 TagLine")
+		var info_scale_before := standalone_info.scale
+		standalone_info.call("_on_mouse_entered")
+		_mark(stats, standalone_info.scale == info_scale_before, "HandCardInfo 悬停不放大")
+		standalone_info.call("_on_mouse_exited")
+		var tag_line_scene := load("res://scenes/Battle/TagLine.tscn") as PackedScene
+		var standalone_tag_line := tag_line_scene.instantiate() as Node
+		standalone_tag_line.call("_ready")
+		standalone_tag_line.call("setup", "箭矢", "测试说明")
+		_mark(stats, standalone_tag_line.call("title_text") == "箭矢" and standalone_tag_line.call("info_text") == "测试说明", "TagLine 场景可单独复用")
+		standalone_tag_line.free()
+		standalone_info.free()
+		var hand_scene := load("res://scenes/Battle/HandCard.tscn") as PackedScene
+		var standalone_hand := hand_scene.instantiate() as HandCard
+		standalone_hand.call("_ready")
+		standalone_hand.setup(Database.get_card("long_shot"))
+		_mark(stats, is_equal_approx(standalone_hand.size.x, 180.0) and is_equal_approx(standalone_hand.size.y, 255.0) and standalone_hand.scale == Vector2.ONE, "HandCard 原生尺寸且无缩放")
+		var children_ignore_mouse := true
+		for child in standalone_hand.find_children("*", "Control", true, false):
+			if (child as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
+				children_ignore_mouse = false
+		_mark(stats, children_ignore_mouse, "HandCard 子区域不拦截悬停事件")
+		standalone_hand.free()
+		var zone_scene := load("res://scenes/Battle/HandZone.tscn") as PackedScene
+		var standalone_zone := zone_scene.instantiate() as HandZone
+		standalone_zone.call("_ready")
+		var zone_cards: Array[CardData] = [Database.get_card("long_shot")]
+		standalone_zone.set_cards(zone_cards)
+		_mark(stats, standalone_zone.get_child_count() == 1 and is_equal_approx((standalone_zone.get_child(0) as HandCard).size.y, 255.0), "HandZone 场景可单独实例化并设置卡牌尺寸")
+		standalone_zone.free()
+		var hero_card_scene := load("res://scenes/Battle/HeroCard.tscn") as PackedScene
+		var standalone_hero_card := hero_card_scene.instantiate() as Node
+		standalone_hero_card.call("_ready")
+		standalone_hero_card.call("setup", hero0)
+		_mark(stats, standalone_hero_card.call("portrait_texture") != null, "HeroCard 场景可单独实例化")
+		standalone_hero_card.free()
+		var enemy_card_scene := load("res://scenes/Battle/EnemyCard.tscn") as PackedScene
+		var standalone_enemy_card := enemy_card_scene.instantiate() as Node
+		standalone_enemy_card.call("_ready")
+		standalone_enemy_card.call("setup", battle_enemies[0])
+		_mark(stats, standalone_enemy_card.call("portrait_texture") != null, "EnemyCard 场景可单独实例化")
+		standalone_enemy_card.free()
 		var damage_card: CardData = null
 		for card in battle_hand:
 			if not card.damage.is_empty():
@@ -125,23 +223,68 @@ func run() -> Array:
 			_mark(stats, battle.get("_dragging_card") == null, "拖拽取消后状态清空")
 			battle.call("_play_card", damage_card, second_enemy)
 			_mark(stats, second_enemy.hp < hp_before, "指定敌人受到伤害")
-		var first_card := battle_hand[0] as CardData
+		var first_card: CardData = null
 		for card in battle_hand:
-			if card.id != "pickpocket":
+			var owner := battle.call("_find_owner", card) as Hero
+			if card.id != "pickpocket" and owner != null and owner.can_play_card(card):
 				first_card = card
 				break
-		battle.call("_on_card_pressed", first_card)
-		var expected_hand := 3 if damage_card != null else 4
+		if first_card != null:
+			battle.call("_on_card_pressed", first_card)
+		var expected_hand := 5
+		if damage_card != null:
+			expected_hand -= 1
+		if first_card != null:
+			expected_hand -= 1
 		_mark(stats, (battle.get("hand") as Array).size() == expected_hand, "出牌后手牌减少 1")
 		battle.call("_on_end_turn")
 		_mark(stats, int(battle.get("turn")) == 2, "结束回合后进入第 2 回合")
+		_mark(stats, end_button != null and not end_button.disabled, "新回合结束回合按钮重新可用")
+		battle.call("_on_end_turn")
+		_mark(stats, int(battle.get("turn")) == 3, "结束回合可重复触发")
 		hero0.hp = 0
 		battle.call("_refresh_formation")
 		_mark(stats, hero1.row == "前排" and hero1.slot == 1, "死亡后后排自动顶到前排")
 		_mark(stats, int(battle.call("_distance_between", hero1, battle_enemies[0])) == 2, "收缩后距离缩短为 2")
 		battle.call("dispose")
 		battle.free()
+	var map_generator := load("res://Map/MapGenerator.gd") as Script
+	var generated_map = map_generator.call("generate", 12345, 15)
+	_mark(stats, generated_map != null and generated_map.nodes.size() > 30, "随机地图生成多层节点")
+	var boss_nodes: Array[Dictionary] = generated_map.nodes_on_floor(14)
+	_mark(stats, boss_nodes.size() == 1 and str(boss_nodes[0].get("type", "")) == "boss", "地图终点为唯一首领节点")
+	var edges_valid := true
+	for node in generated_map.nodes:
+		for next_id in node.get("next", []):
+			var next_node: Dictionary = generated_map.get_node(int(next_id))
+			if int(next_node.get("floor", -1)) != int(node.get("floor", -1)) + 1:
+				edges_valid = false
+	_mark(stats, edges_valid, "地图连线只连接相邻层")
+	var all_reachable: Dictionary = {}
+	for node in generated_map.nodes_on_floor(0):
+		var reachable: Dictionary = generated_map.call("all_reachable_from", int(node.get("id", -1)))
+		for node_id in reachable.keys():
+			all_reachable[node_id] = true
+	_mark(stats, all_reachable.size() == generated_map.nodes.size(), "地图所有节点均可从起点到达")
+	var same_map = map_generator.call("generate", 12345, 15)
+	_mark(stats, _map_signature(generated_map) == _map_signature(same_map), "相同种子生成相同地图")
+	var map_scene := load("res://Map/MapScene.tscn") as PackedScene
+	var standalone_map := map_scene.instantiate() as Control
+	standalone_map.call("_ready")
+	var scene_map = standalone_map.get("map_data")
+	var node_buttons: Dictionary = standalone_map.get("_node_buttons")
+	_mark(stats, scene_map != null and node_buttons.size() == scene_map.nodes.size(), "地图场景生成全部节点按钮")
+	var start_node_id: int = int((scene_map.nodes_on_floor(0) as Array[Dictionary])[0].get("id", -1))
+	_mark(stats, bool(standalone_map.call("select_node", start_node_id)), "地图起点可选择")
+	_mark(stats, (standalone_map.get("path") as Array).size() == 1, "地图路径可推进")
+	standalone_map.free()
 	return stats
+
+func _map_signature(data) -> String:
+	var parts: Array[String] = []
+	for node in data.nodes:
+		parts.append("%d:%s:%s" % [int(node.get("id", -1)), str(node.get("type", "")), str(node.get("next", []))])
+	return "|".join(parts)
 
 func _mark(stats: Array, condition: bool, label: String) -> void:
 	if condition:

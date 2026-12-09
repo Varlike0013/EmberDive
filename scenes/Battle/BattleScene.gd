@@ -7,7 +7,8 @@ extends Control
 @export var hand_fan_angle: float = 3.0  # 手牌扇形弧度：每张牌相对底边中点的旋转角度（度）
 
 const BG_PATH := "res://assets/art/backgrounds/battle_bg_placeholder.png"
-const CARD_ART_PATH := "res://assets/art/cards/card_art_placeholder.png"
+const HERO_CARD_SCENE := preload("res://scenes/Battle/HeroCard.tscn")
+const ENEMY_CARD_SCENE := preload("res://scenes/Battle/EnemyCard.tscn")
 
 var party: Array[Hero] = []
 var enemies: Array[Enemy] = []
@@ -25,15 +26,18 @@ var _finished: bool = false
 var _turn_label: Label
 var _heroes_input: LineEdit
 var _enemies_input: LineEdit
-var _battle_line: HBoxContainer
+var _hero_container: HBoxContainer
+var _enemy_container: HBoxContainer
+var _source_marker: Label
+var _discard_zone: Control
+var _hand_status_label: Label
 var _hero_rows: Dictionary = {}
 var _enemy_rows: Dictionary = {}
-var _hand_box: Control
+var _hand_box: HandZone
 var _log: RichTextLabel
 var _end_turn_button: Button
-var _card_info_panel: PanelContainer
-var _card_info_title: Label
-var _card_info_body: Label
+var _detail_card: HandCardInfo
+var _ui_overlay: Control
 
 var _dragging_card: CardData = null
 var _drag_source_button: Control = null
@@ -46,135 +50,57 @@ func _ready() -> void:
 	_start_battle(_to_array(hero_ids), _to_array(enemy_ids))
 
 func _build_layout() -> void:
-	var bg := TextureRect.new()
-	bg.name = "Background"
-	bg.texture = _load_texture(BG_PATH)
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	_fill_rect(bg)
+	var bg := get_node_or_null("Background") as TextureRect
+	if bg != null:
+		bg.texture = _load_texture(BG_PATH)
+		bg.stretch_mode = TextureRect.STRETCH_SCALE
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fill_rect(bg)
 
-	var margin := MarginContainer.new()
-	margin.name = "Margin"
-	add_child(margin)
-	_fill_rect(margin)
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_bottom", 10)
+	_turn_label = get_node_or_null("Toplayer/MarginContainer/HBoxContainer/TurnLabel") as Label
+	_heroes_input = get_node_or_null("Toplayer/MarginContainer/HBoxContainer/HeroIdsInput") as LineEdit
+	_enemies_input = get_node_or_null("Toplayer/MarginContainer/HBoxContainer/EnemyIdsInput") as LineEdit
+	if _heroes_input != null:
+		_heroes_input.text = ", ".join(hero_ids)
+	if _enemies_input != null:
+		_enemies_input.text = ", ".join(enemy_ids)
 
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 6)
-	margin.add_child(root)
+	_end_turn_button = get_node_or_null("TopRightlayer/Next") as Button
+	if _end_turn_button != null:
+		_end_turn_button.pressed.connect(_on_end_turn)
+	var reload_button := get_node_or_null("TopRightlayer/VBoxContainer/Reload") as Button
+	if reload_button != null:
+		reload_button.pressed.connect(_on_restart_pressed)
+	var setting_button := get_node_or_null("TopRightlayer/VBoxContainer/Setting") as Button
+	if setting_button != null:
+		setting_button.pressed.connect(func(): _log_line("设置面板暂未实现"))
+	_discard_zone = get_node_or_null("TopRightlayer/丢弃区域") as Control
+	_hand_status_label = get_node_or_null("TopRightlayer/手牌状态") as Label
 
-	var top := HBoxContainer.new()
-	root.add_child(top)
-	var title := Label.new()
-	title.text = "余烬深潜 · 战斗测试"
-	top.add_child(title)
-	_turn_label = Label.new()
-	top.add_child(_turn_label)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
-	top.add_child(_labeled_text("我方ID:", _heroes_input, ", ".join(hero_ids), 140))
-	top.add_child(_labeled_text("敌方ID:", _enemies_input, ", ".join(enemy_ids), 160))
-	var restart := Button.new()
-	restart.text = "重开"
-	restart.pressed.connect(_on_restart_pressed)
-	top.add_child(restart)
+	_hero_container = get_node_or_null("Midlayer/MarginContainer/Control/PlayerCust") as HBoxContainer
+	_enemy_container = get_node_or_null("Midlayer/MarginContainer/Control/EnemyCust") as HBoxContainer
+	_source_marker = get_node_or_null("Midlayer/MarginContainer/Control/SourceMarker") as Label
+	if _source_marker != null:
+		_source_marker.visible = false
 
-	# 动态队形：单位自带 row/slot，前后排与每排槽位按存活单位生成
-	var field := VBoxContainer.new()
-	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(field)
-	var line_center := CenterContainer.new()
-	line_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.add_child(line_center)
-	_battle_line = HBoxContainer.new()
-	_battle_line.add_theme_constant_override("separation", 24)
-	line_center.add_child(_battle_line)
+	_hand_box = get_node_or_null("Handlayer/HandZone") as HandZone
+	if _hand_box != null:
+		_hand_box.fan_angle = hand_fan_angle
+		_hand_box.owner_resolver = func(card): return _find_owner(card)
+		_hand_box.card_hovered.connect(_on_hand_card_hovered)
+		_hand_box.card_unhovered.connect(_on_hand_card_unhovered)
+		_hand_box.card_drag_requested.connect(_on_card_drag_requested)
+		_hand_box.card_detail_requested.connect(_show_card_detail)
 
-	root.add_child(_section_title("手牌（拖到敌人/队友出牌；单击自动出牌）"))
-	_hand_box = Control.new()
-	_hand_box.custom_minimum_size = Vector2(0, 150)
-	_hand_box.resized.connect(func(): if _dragging_card == null: _rebuild_hand())
-	root.add_child(_hand_box)
+	_log = get_node_or_null("Handlayer/Log") as RichTextLabel
+	if _log != null:
+		_log.scroll_following = true
 
-	var bottom := HBoxContainer.new()
-	root.add_child(bottom)
-	_log = RichTextLabel.new()
-	_log.custom_minimum_size = Vector2(0, 80)
-	_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_log.scroll_following = true
-	bottom.add_child(_log)
-
-	# 结束回合按钮固定在视口右侧垂直中点
-	_end_turn_button = Button.new()
-	_end_turn_button.text = "结束回合"
-	add_child(_end_turn_button)
-	_end_turn_button.anchor_left = 1.0
-	_end_turn_button.anchor_right = 1.0
-	_end_turn_button.anchor_top = 0.5
-	_end_turn_button.anchor_bottom = 0.5
-	_end_turn_button.offset_left = -150
-	_end_turn_button.offset_right = -20
-	_end_turn_button.offset_top = -24
-	_end_turn_button.offset_bottom = 24
-	_end_turn_button.pressed.connect(_on_end_turn)
-
-	# 右侧卡牌信息栏：按 tag 显示额外信息
-	_card_info_panel = PanelContainer.new()
-	add_child(_card_info_panel)
-	_card_info_panel.anchor_left = 1.0
-	_card_info_panel.anchor_right = 1.0
-	_card_info_panel.anchor_top = 0.58
-	_card_info_panel.anchor_bottom = 0.96
-	_card_info_panel.offset_left = -230
-	_card_info_panel.offset_right = -20
-	_card_info_panel.offset_top = 0
-	_card_info_panel.offset_bottom = 0
-	var info_style := StyleBoxFlat.new()
-	info_style.bg_color = Color(0.09, 0.08, 0.09, 0.92)
-	info_style.border_color = Color(0.55, 0.42, 0.22)
-	info_style.set_border_width_all(2)
-	info_style.set_corner_radius_all(4)
-	info_style.content_margin_left = 10
-	info_style.content_margin_right = 10
-	info_style.content_margin_top = 8
-	info_style.content_margin_bottom = 8
-	_card_info_panel.add_theme_stylebox_override("panel", info_style)
-	var info_box := VBoxContainer.new()
-	info_box.add_theme_constant_override("separation", 6)
-	_card_info_panel.add_child(info_box)
-	_card_info_title = Label.new()
-	_card_info_title.add_theme_font_size_override("font_size", 15)
-	info_box.add_child(_card_info_title)
-	_card_info_body = Label.new()
-	_card_info_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info_box.add_child(_card_info_body)
-	_update_card_info(null)
-
-func _labeled_text(label_text: String, target: LineEdit, initial: String, width: float) -> HBoxContainer:
-	var box := HBoxContainer.new()
-	var label := Label.new()
-	label.text = label_text
-	box.add_child(label)
-	target = LineEdit.new()
-	target.text = initial
-	target.custom_minimum_size = Vector2(width, 0)
-	box.add_child(target)
-	if label_text == "我方ID:":
-		_heroes_input = target
-	else:
-		_enemies_input = target
-	return box
-
-func _section_title(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	return label
+	_ui_overlay = get_node_or_null("UI/Control") as Control
+	_detail_card = get_node_or_null("UI/Control/HandCardInfo") as HandCardInfo
+	if _ui_overlay != null:
+		_ui_overlay.visible = false
 
 func _load_texture(path: String) -> Texture2D:
 	var texture: Texture2D
@@ -186,43 +112,14 @@ func _load_texture(path: String) -> Texture2D:
 			texture = ImageTexture.create_from_image(image)
 	return texture
 
-func _portrait_path(id: String) -> String:
-	match id:
-		"rogue":
-			return "res://assets/art/portraits/hero_rogue_placeholder.png"
-		"archer":
-			return "res://assets/art/portraits/hero_archer_placeholder.png"
-		"skeleton":
-			return "res://assets/art/portraits/enemy_skeleton_placeholder.png"
-		"stone_golem":
-			return "res://assets/art/portraits/enemy_stone_golem_placeholder.png"
-		_:
-			return "res://assets/art/portraits/portrait_placeholder.png"
-
-func _bordered_panel(border_color: Color) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(104, 150)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.10, 0.09, 0.10, 0.95)
-	style.border_color = border_color
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 4
-	style.content_margin_right = 4
-	style.content_margin_top = 4
-	style.content_margin_bottom = 4
-	panel.add_theme_stylebox_override("panel", style)
-	return panel
-
 func _clear_rows() -> void:
-	for child in _battle_line.get_children():
-		_battle_line.remove_child(child)
 	for row_dict in [_hero_rows, _enemy_rows]:
 		for row_key in row_dict.keys():
 			var box: HBoxContainer = row_dict[row_key]
-			for child in box.get_children():
-				box.remove_child(child)
-			box.free()
+			if box != null:
+				for child in box.get_children():
+					box.remove_child(child)
+				box.free()
 		row_dict.clear()
 
 func dispose() -> void:
@@ -230,7 +127,7 @@ func dispose() -> void:
 	_clear_rows()
 	for panel_dict in [_hero_panels, _enemy_panels]:
 		for unit in panel_dict.keys():
-			var panel := (panel_dict[unit] as Dictionary).get("panel") as Control
+			var panel := (panel_dict[unit] as Dictionary).get("node") as UnitCard
 			if panel != null and is_instance_valid(panel):
 				panel.free()
 		panel_dict.clear()
@@ -259,18 +156,21 @@ func _assign_rows(units: Array) -> void:
 			back_index += 1
 			unit.slot = back_index
 
-func _build_rows(units: Array, row_dict: Dictionary, panels: Dictionary) -> void:
+func _build_rows(units: Array, row_dict: Dictionary, panels: Dictionary, parent: Control) -> void:
+	if parent == null:
+		return
 	for unit in units:
 		if not row_dict.has(unit.row):
 			var box := HBoxContainer.new()
+			box.name = unit.row
 			box.add_theme_constant_override("separation", 8)
+			parent.add_child(box)
 			row_dict[unit.row] = box
-		var unit_panel := panels.get(unit, {}).get("panel") as Control
+		var unit_panel := panels.get(unit, {}).get("node") as UnitCard
 		if unit_panel != null:
 			(row_dict[unit.row] as HBoxContainer).add_child(unit_panel)
-		var slot_label := panels.get(unit, {}).get("pos") as Label
-		if slot_label != null:
-			slot_label.text = "距中 %d" % absi(_coord(unit))
+		if unit_panel != null:
+			unit_panel.set_pos_text("距中 %d" % absi(_coord(unit)))
 
 func _refresh_formation() -> void:
 	_clear_rows()
@@ -284,14 +184,8 @@ func _refresh_formation() -> void:
 			enemy_alive.append(unit)
 	_assign_rows(hero_alive)
 	_assign_rows(enemy_alive)
-	_build_rows(hero_alive, _hero_rows, _hero_panels)
-	_build_rows(enemy_alive, _enemy_rows, _enemy_panels)
-	for row_key in ["后排", "前排"]:
-		if _hero_rows.has(row_key):
-			_battle_line.add_child(_hero_rows[row_key])
-	for row_key in ["前排", "后排"]:
-		if _enemy_rows.has(row_key):
-			_battle_line.add_child(_enemy_rows[row_key])
+	_build_rows(hero_alive, _hero_rows, _hero_panels, _hero_container)
+	_build_rows(enemy_alive, _enemy_rows, _enemy_panels, _enemy_container)
 
 func _coord(unit) -> int:
 	var base := 1 if unit is Enemy else -1
@@ -342,7 +236,7 @@ func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[Strin
 	_clear_rows()
 	for panel_dict in [_hero_panels, _enemy_panels]:
 		for unit in panel_dict.keys():
-			var old_panel := (panel_dict[unit] as Dictionary).get("panel") as Control
+			var old_panel := (panel_dict[unit] as Dictionary).get("node") as UnitCard
 			if old_panel != null and is_instance_valid(old_panel):
 				old_panel.free()
 		panel_dict.clear()
@@ -400,87 +294,17 @@ func _connect_hero(hero: Hero) -> void:
 	if hero.has_signal("hit_stacks_changed"):
 		hero.hit_stacks_changed.connect(func(_s): _refresh_all())
 
-func _make_portrait(id: String) -> TextureRect:
-	var portrait := TextureRect.new()
-	portrait.texture = _load_texture(_portrait_path(id))
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.custom_minimum_size = Vector2(96, 56)
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return portrait
+func _make_hero_panel(hero: Hero) -> UnitCard:
+	var card := HERO_CARD_SCENE.instantiate() as UnitCard
+	card.call("setup", hero)
+	_hero_panels[hero] = {"node": card}
+	return card
 
-func _bar_fill(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	return style
-
-func _make_hero_panel(hero: Hero) -> PanelContainer:
-	var panel := _bordered_panel(Color(0.62, 0.48, 0.26))
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
-	panel.add_child(vb)
-	var portrait := _make_portrait(hero.data.id)
-	vb.add_child(portrait)
-	var name_label := Label.new()
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(name_label)
-	var pos_label := Label.new()
-	pos_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pos_label.add_theme_font_size_override("font_size", 10)
-	vb.add_child(pos_label)
-	var hp_bar := ProgressBar.new()
-	hp_bar.max_value = maxi(1, hero.data.max_hp)
-	hp_bar.show_percentage = false
-	hp_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.58, 0.16, 0.16)))
-	vb.add_child(hp_bar)
-	var hp_label := Label.new()
-	hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(hp_label)
-	var ap_label := Label.new()
-	ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ap_label.add_theme_font_size_override("font_size", 16)
-	vb.add_child(ap_label)
-	var stress_bar := ProgressBar.new()
-	stress_bar.max_value = maxi(1, hero.stress_cap)
-	stress_bar.show_percentage = false
-	stress_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.34, 0.26, 0.52)))
-	vb.add_child(stress_bar)
-	var extra_label := Label.new()
-	extra_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(extra_label)
-	_hero_panels[hero] = {"panel": panel, "portrait": portrait, "name": name_label, "pos": pos_label, "hp_bar": hp_bar, "hp": hp_label, "ap": ap_label, "stress_bar": stress_bar, "extra": extra_label}
-	return panel
-
-func _make_enemy_panel(enemy: Enemy) -> PanelContainer:
-	var panel := _bordered_panel(Color(0.55, 0.22, 0.22))
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
-	panel.add_child(vb)
-	var portrait := _make_portrait(enemy.data.id)
-	vb.add_child(portrait)
-	var name_label := Label.new()
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(name_label)
-	var pos_label := Label.new()
-	pos_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pos_label.add_theme_font_size_override("font_size", 10)
-	vb.add_child(pos_label)
-	var hp_bar := ProgressBar.new()
-	hp_bar.max_value = maxi(1, enemy.data.max_hp)
-	hp_bar.show_percentage = false
-	hp_bar.add_theme_stylebox_override("fill", _bar_fill(Color(0.58, 0.16, 0.16)))
-	vb.add_child(hp_bar)
-	var hp_label := Label.new()
-	hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(hp_label)
-	var armor_label := Label.new()
-	armor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(armor_label)
-	var intent_label := Label.new()
-	intent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(intent_label)
-	_enemy_panels[enemy] = {"panel": panel, "portrait": portrait, "name": name_label, "pos": pos_label, "hp_bar": hp_bar, "hp": hp_label, "armor": armor_label, "intent": intent_label}
-	return panel
+func _make_enemy_panel(enemy: Enemy) -> UnitCard:
+	var card := ENEMY_CARD_SCENE.instantiate() as UnitCard
+	card.call("setup", enemy)
+	_enemy_panels[enemy] = {"node": card}
+	return card
 
 func _start_turn() -> void:
 	turn += 1
@@ -496,146 +320,95 @@ func _start_turn() -> void:
 			if card != null:
 				hand.append(card)
 	_rebuild_hand()
+	if _end_turn_button != null and not _finished:
+		_end_turn_button.disabled = false
 	_refresh_all()
 
-func _card_text(card: CardData) -> String:
-	var range_text := "∞" if card.range < 0 else str(card.range)
-	var text := card.name + "\n费 %d 射程 %s" % [card.cost, range_text]
-	if not card.damage.is_empty():
-		text += "\n伤 %d" % int(card.damage[0].get("value", card.value))
-	return text
-
-func _update_card_info(card: CardData) -> void:
-	if _card_info_title == null or _card_info_body == null:
-		return
-	if card == null:
-		_card_info_title.text = "卡牌信息"
-		_card_info_body.text = "悬停或拖动手牌，这里按 tag 显示效果说明。"
-		return
-	_card_info_title.text = card.name
-	var range_text := "∞" if card.range < 0 else str(card.range)
-	var lines: Array[String] = ["费用 %d ｜ 射程 %s" % [card.cost, range_text]]
-	var descriptions := {
-		"箭矢": "箭矢：命中目标后叠加 1 层；下一次箭矢伤害每层 +5% 并消耗层数。",
-		"流血": "流血：每层每回合造成 2 点真实伤害，持续 2 回合。",
-		"标记": "标记：目标受到的伤害 +3/层，持续 2 回合。",
-		"多段": "多段：分多次结算，每段独立吃加成与减免。",
-		"单段": "单段：一次性结算伤害。",
-		"物理": "物理：受目标护甲减免，吃物理强度加成。",
-		"魔法": "魔法：受目标抗性减免，吃法器强度加成。",
-		"真实": "真实：无视护甲与抗性。",
-		"抽牌": "抽牌：打出后额外抽 1 张牌。",
-		"守护": "守护：获得护甲或格挡。",
-	}
-	for tag in card.tags:
-		if descriptions.has(tag):
-			lines.append("• " + str(descriptions[tag]))
-	if lines.size() == 1:
-		lines.append("无额外标签说明")
-	_card_info_body.text = "\n".join(lines)
-
-func _make_hand_card(card: CardData, card_size: Vector2) -> Control:
-	var root := PanelContainer.new()
-	root.custom_minimum_size = card_size
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.16, 0.14, 0.16, 0.98)
-	style.border_color = Color(0.55, 0.42, 0.22)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 5
-	style.content_margin_right = 5
-	style.content_margin_top = 5
-	style.content_margin_bottom = 5
-	root.add_theme_stylebox_override("panel", style)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 2)
-	root.add_child(vb)
-	var top := HBoxContainer.new()
-	var cost := Label.new()
-	cost.text = str(card.cost)
-	cost.add_theme_font_size_override("font_size", 14)
-	top.add_child(cost)
-	var name_label := Label.new()
-	name_label.text = card.name
-	name_label.clip_text = true
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(name_label)
-	vb.add_child(top)
-	var art := TextureRect.new()
-	art.texture = _load_texture(CARD_ART_PATH)
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.custom_minimum_size = Vector2(card_size.x - 12, 52)
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(art)
-	var desc := Label.new()
-	var range_text := "∞" if card.range < 0 else str(card.range)
-	desc.text = "射程 %s\n伤 %d" % [range_text, int(card.damage[0].get("value", card.value)) if not card.damage.is_empty() else 0]
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(card_size.x - 12, 0)
-	vb.add_child(desc)
-	return root
-
 func _rebuild_hand() -> void:
-	_clear_children(_hand_box)
-	var count := hand.size()
-	if count == 0:
+	if _hand_box == null:
 		return
-	var width := _hand_box.size.x
-	if width <= 1.0:
-		width = 900.0
-	var height := _hand_box.size.y
-	if height <= 1.0:
-		height = 150.0
-	var card_size := Vector2(96, 144)
-	var spacing := minf(104.0, (width - 60.0) / float(count))
-	for i in range(count):
-		var card := hand[i]
-		var card_node := _make_hand_card(card, card_size)
-		var offset := float(i) - float(count - 1) * 0.5
-		var base_pos := Vector2(
-			width * 0.5 + offset * spacing - card_size.x * 0.5,
-			height - card_size.y - absf(offset) * 5.0
-		)
-		card_node.position = base_pos
-		card_node.pivot_offset = Vector2(card_size.x * 0.5, card_size.y)
-		card_node.rotation = deg_to_rad(hand_fan_angle * offset)
-		card_node.set_meta("base_pos", base_pos)
-		card_node.set_meta("card", card)
-		if _finished:
-			card_node.modulate = Color(0.5, 0.5, 0.5, 0.8)
-			card_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_node.mouse_entered.connect(_hover_card.bind(card_node, true))
-		card_node.mouse_exited.connect(_hover_card.bind(card_node, false))
-		card_node.gui_input.connect(_on_card_gui_input.bind(card, card_node))
-		_hand_box.add_child(card_node)
-		card_node.size = card_size
+	_hand_box.fan_angle = hand_fan_angle
+	_hand_box.set_cards(hand, _finished)
+	if _hand_status_label != null:
+		_hand_status_label.text = "手牌 %d/10" % hand.size()
 
-func _hover_card(card_node: Control, entering: bool) -> void:
-	if not is_instance_valid(card_node) or _dragging_card != null:
+func _on_hand_card_hovered(card: CardData) -> void:
+	var owner := _find_owner(card)
+	if owner != null:
+		_show_source_marker(owner)
+
+func _on_hand_card_unhovered() -> void:
+	_hide_source_marker()
+
+func _show_source_marker(hero: Hero) -> void:
+	if _source_marker == null or hero == null:
 		return
-	var base: Vector2 = card_node.get_meta("base_pos", card_node.position)
-	card_node.position = base + Vector2(0, -18) if entering else base
-	card_node.scale = Vector2(1.18, 1.18) if entering else Vector2.ONE
-	card_node.z_index = 10 if entering else 0
-	if entering:
-		_update_card_info(card_node.get_meta("card") as CardData)
-	else:
-		_update_card_info(null)
+	var hero_card := (_hero_panels.get(hero, {}) as Dictionary).get("node") as Control
+	if hero_card == null:
+		return
+	var marker_parent := _source_marker.get_parent() as Control
+	if marker_parent == null:
+		return
+	var local_pos: Vector2 = marker_parent.get_global_transform_with_canvas().affine_inverse() * hero_card.get_global_rect().position
+	_source_marker.position = Vector2(
+		local_pos.x + hero_card.size.x * 0.5 - _source_marker.size.x * 0.5,
+		local_pos.y - 34.0
+	)
+	_source_marker.visible = true
 
-func _on_card_gui_input(event: InputEvent, card: CardData, card_node: Control) -> void:
+func _hide_source_marker() -> void:
+	if _source_marker != null:
+		_source_marker.visible = false
+
+func _show_card_detail(card: CardData) -> void:
+	if _detail_card == null or card == null:
+		return
+	_detail_card.setup(card)
+	var viewport := get_viewport_rect().size if is_inside_tree() else Vector2(1600, 900)
+	var scale_factor := minf(0.75, minf(viewport.x * 0.85 / 1020.0, viewport.y * 0.85 / 840.0))
+	_detail_card.set_card_size(Vector2(1020, 840) * scale_factor)
+	_detail_card.set_visual_position((viewport - _detail_card.visual_size()) * 0.5)
+	if _ui_overlay != null:
+		_ui_overlay.visible = true
+	_detail_card.visible = true
+
+func _hide_card_detail() -> void:
+	if _ui_overlay != null:
+		_ui_overlay.visible = false
+	if _detail_card != null:
+		_detail_card.visible = false
+
+func _on_card_drag_requested(card: CardData, card_node: Control) -> void:
 	if _finished or _dragging_card != null:
 		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		_start_card_drag(card, card_node)
-		card_node.accept_event()
+	_start_card_drag(card, card_node)
+
+func _is_over_discard_zone(mouse: Vector2) -> bool:
+	return _discard_zone != null and _discard_zone.get_global_rect().has_point(mouse)
+
+func _discard_card(card: CardData) -> void:
+	if card == null:
+		return
+	hand.erase(card)
+	_log_line("丢弃了「%s」" % card.name)
+	_rebuild_hand()
+	_refresh_all()
 
 func _input(event: InputEvent) -> void:
+	if _detail_card != null and _detail_card.visible:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			_hide_card_detail()
+			return
+		if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
+			_hide_card_detail()
+			return
 	if _dragging_card == null:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		var mouse := get_global_mouse_position()
-		if mouse.distance_to(_drag_press_position) <= 8.0:
+		if _is_over_discard_zone(mouse):
+			_discard_card(_dragging_card)
+		elif mouse.distance_to(_drag_press_position) <= 8.0:
 			_play_card(_dragging_card, null)
 		else:
 			var target = _target_under_mouse(mouse)
@@ -655,6 +428,8 @@ func _process(_delta: float) -> void:
 		var start := _drag_source_button.get_global_rect().position + Vector2(60, 40)
 		_drag_line.points = PackedVector2Array([start, mouse])
 	_update_target_highlight(mouse)
+	if _discard_zone != null:
+		_discard_zone.modulate = Color(1.4, 1.1, 0.6) if _is_over_discard_zone(mouse) else Color.WHITE
 
 func _start_card_drag(card: CardData, card_node: Control) -> void:
 	if card == null or _finished:
@@ -663,7 +438,6 @@ func _start_card_drag(card: CardData, card_node: Control) -> void:
 	_drag_source_button = card_node
 	_drag_press_position = get_global_mouse_position() if is_inside_tree() else Vector2.ZERO
 	card_node.modulate = Color(0.5, 0.5, 0.5, 0.6)
-	_update_card_info(card)
 	_drag_line = Line2D.new()
 	_drag_line.width = 4
 	_drag_line.default_color = Color(0.95, 0.78, 0.35, 0.9)
@@ -672,7 +446,7 @@ func _start_card_drag(card: CardData, card_node: Control) -> void:
 	_drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_drag_ghost.custom_minimum_size = Vector2(120, 80)
 	var label := Label.new()
-	label.text = _card_text(card)
+	label.text = (card_node as HandCard).display_text()
 	_drag_ghost.add_child(label)
 	add_child(_drag_ghost)
 	move_child(_drag_ghost, get_child_count() - 1)
@@ -689,16 +463,17 @@ func _cancel_card_drag() -> void:
 	_drag_source_button = null
 	_drag_ghost = null
 	_drag_line = null
+	if _discard_zone != null:
+		_discard_zone.modulate = Color.WHITE
 	_clear_target_highlight()
-	_update_card_info(null)
 
 func _target_under_mouse(mouse: Vector2):
 	for enemy in enemies:
-		var panel := _enemy_panels.get(enemy, {}).get("panel") as Control
+		var panel := _enemy_panels.get(enemy, {}).get("node") as UnitCard
 		if panel != null and panel.get_global_rect().has_point(mouse):
 			return enemy
 	for hero in party:
-		var panel := _hero_panels.get(hero, {}).get("panel") as Control
+		var panel := _hero_panels.get(hero, {}).get("node") as UnitCard
 		if panel != null and panel.get_global_rect().has_point(mouse):
 			return hero
 	return null
@@ -720,11 +495,11 @@ func _is_valid_target(card: CardData, target) -> bool:
 
 func _clear_target_highlight() -> void:
 	for enemy in enemies:
-		var panel := _enemy_panels.get(enemy, {}).get("panel") as Control
+		var panel := _enemy_panels.get(enemy, {}).get("node") as UnitCard
 		if panel != null:
 			panel.modulate = Color.WHITE
 	for hero in party:
-		var panel := _hero_panels.get(hero, {}).get("panel") as Control
+		var panel := _hero_panels.get(hero, {}).get("node") as UnitCard
 		if panel != null:
 			panel.modulate = Color.WHITE
 
@@ -735,9 +510,9 @@ func _update_target_highlight(mouse: Vector2) -> void:
 		return
 	var panel: Control = null
 	if target is Enemy:
-		panel = _enemy_panels.get(target, {}).get("panel") as Control
+		panel = _enemy_panels.get(target, {}).get("node") as UnitCard
 	elif target is Hero:
-		panel = _hero_panels.get(target, {}).get("panel") as Control
+		panel = _hero_panels.get(target, {}).get("node") as UnitCard
 	if panel != null:
 		panel.modulate = Color(1.0, 0.85, 0.35)
 
@@ -928,36 +703,39 @@ func _log_line(text: String) -> void:
 
 func _refresh_all() -> void:
 	for hero in party:
-		var panel: Dictionary = _hero_panels.get(hero, {})
-		if panel.is_empty():
+		var card := _hero_panels.get(hero, {}).get("node") as UnitCard
+		if card == null:
 			continue
-		(panel["name"] as Label).text = hero.data.name
-		var hp_bar := panel["hp_bar"] as ProgressBar
-		hp_bar.max_value = maxi(1, hero.data.max_hp)
-		hp_bar.value = hero.hp
-		(panel["hp"] as Label).text = "HP %d/%d" % [hero.hp, hero.data.max_hp]
-		(panel["ap"] as Label).text = "AP %d/%d 甲%d" % [hero.ap, hero.ap_cap, int(_hero_bonus_armor.get(hero, 0))]
-		var stress_bar := panel["stress_bar"] as ProgressBar
-		stress_bar.max_value = maxi(1, hero.stress_cap)
-		stress_bar.value = hero.stress
 		var extra := ""
 		if hero is Rogue:
 			extra = "金%d" % (hero as Rogue).gold
-		(panel["extra"] as Label).text = extra
+		card.refresh({
+			"name": hero.data.name,
+			"hp": hero.hp,
+			"max_hp": hero.data.max_hp,
+			"ap": hero.ap,
+			"ap_cap": hero.ap_cap,
+			"bonus_armor": int(_hero_bonus_armor.get(hero, 0)),
+			"stress": hero.stress,
+			"stress_cap": hero.stress_cap,
+			"extra": extra,
+		})
 	for enemy in enemies:
-		var panel: Dictionary = _enemy_panels.get(enemy, {})
-		if panel.is_empty():
+		var card := _enemy_panels.get(enemy, {}).get("node") as UnitCard
+		if card == null:
 			continue
-		(panel["name"] as Label).text = enemy.data.name
-		var hp_bar := panel["hp_bar"] as ProgressBar
-		hp_bar.max_value = maxi(1, enemy.data.max_hp)
-		hp_bar.value = enemy.hp
-		(panel["hp"] as Label).text = "HP %d/%d" % [enemy.hp, enemy.data.max_hp]
-		(panel["armor"] as Label).text = "甲%d %s +%d 箭%d" % [enemy.data.armor, enemy.data.armor_type, enemy.bonus_armor, enemy.arrow_stacks]
 		var intent_text := "无意图"
 		var intents: Array[Dictionary] = enemy.data.intent
 		if not intents.is_empty():
 			var idx := int(_intent_index.get(enemy, 0))
 			var intent: Dictionary = intents[idx % intents.size()]
 			intent_text = "意图 %s %s" % [str(intent.get("type", "?")), str(intent.get("value", intent.get("physical", "")))]
-		(panel["intent"] as Label).text = intent_text
+		card.refresh({
+			"name": enemy.data.name,
+			"hp": enemy.hp,
+			"max_hp": enemy.data.max_hp,
+			"armor_text": "甲%d %s +%d 箭%d" % [enemy.data.armor, enemy.data.armor_type, enemy.bonus_armor, enemy.arrow_stacks],
+			"intent_text": intent_text,
+		})
+	if _hand_box != null:
+		_hand_box.refresh_cards()
