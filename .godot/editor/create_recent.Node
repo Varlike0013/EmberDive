@@ -1,13 +1,13 @@
-Label
+GridContainer
 Control
-VBoxContainer
+PanelContainer
+Label
 HBoxContainer
+VBoxContainer
 MarginContainer
 Button
 Container
-PanelContainer
 TextureRect
 CanvasLayer
 ScrollContainer
-GridContainer
 Panel

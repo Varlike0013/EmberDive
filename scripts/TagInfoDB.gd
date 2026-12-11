@@ -6,6 +6,7 @@ const VALUES_PATH := "res://data/tags_values.json"
 
 var locale: String = "zh_CN"
 var _templates: Dictionary = {}
+var _buff_templates: Dictionary = {}
 var _values: Dictionary = {}
 
 func _init(initial_locale: String = "zh_CN") -> void:
@@ -18,6 +19,10 @@ func load_locale(new_locale: String) -> void:
 		_templates = (language_data["tags"] as Dictionary).duplicate()
 	else:
 		_templates.clear()
+	if language_data is Dictionary and language_data.has("buffs") and language_data["buffs"] is Dictionary:
+		_buff_templates = (language_data["buffs"] as Dictionary).duplicate()
+	else:
+		_buff_templates.clear()
 	var value_data: Variant = _read_json(VALUES_PATH)
 	if value_data is Dictionary:
 		_values = (value_data as Dictionary).duplicate()
@@ -45,6 +50,13 @@ func describe(tag: String) -> String:
 		else:
 			normalized.append(value)
 	return template_text % normalized
+
+func describe_buff(buff_id: String, stacks: int) -> String:
+	if _buff_templates.is_empty():
+		load_locale(locale)
+	if not _buff_templates.has(buff_id):
+		return "暂无说明"
+	return str(_buff_templates[buff_id]) % stacks
 
 func template_of(tag: String) -> String:
 	if _templates.is_empty():

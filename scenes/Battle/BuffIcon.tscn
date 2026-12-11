@@ -1,0 +1,68 @@
+[gd_scene format=3 uid="uid://bpopykdinfv0a"]
+
+[ext_resource type="Script" uid="uid://bervyqurb4tho" path="res://scenes/Battle/BuffIcon.gd" id="1_buff_icon"]
+
+[node name="BuffIcon" type="Control" unique_id=951754624]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 32.0
+offset_bottom = 32.0
+script = ExtResource("1_buff_icon")
+
+[node name="IconPanel" type="PanelContainer" parent="." unique_id=635309213]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="IconMargin" type="MarginContainer" parent="IconPanel" unique_id=1596695208]
+layout_mode = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 2
+
+[node name="Glyph" type="Label" parent="IconPanel/IconMargin" unique_id=438161533]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "箭"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Stack" type="Label" parent="." unique_id=1598494846]
+layout_mode = 0
+offset_top = 21.0
+offset_right = 36.0
+offset_bottom = 38.0
+theme_override_font_sizes/font_size = 12
+text = "×??"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="DetailPanel" type="PanelContainer" parent="." unique_id=313536574]
+visible = false
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 0
+offset_left = -64.0
+offset_top = 36.0
+offset_right = 96.0
+offset_bottom = 96.0
+mouse_filter = 2
+
+[node name="DetailMargin" type="MarginContainer" parent="DetailPanel" unique_id=675484709]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="DetailLabel" type="Label" parent="DetailPanel/DetailMargin" unique_id=2142796362]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "效果说明"
+autowrap_mode = 3

@@ -194,13 +194,16 @@ text, watermark, card frame, border, blurry, extra limbs
 - **立绘**：使用第 8 节登记的 256×256 纯色占位图，按 `id` 自动选择，未配置的角色回退到 `portrait_placeholder.png`。
 - **手牌区**：`scenes/Battle/HandZone.tscn` 独立场景，负责手牌的扇形排布、卡牌尺寸与间距。默认卡牌尺寸 **180×255**，`card_size` / `fan_angle` / `card_spacing` / `arc_lift` 均为导出参数，可在 Inspector 调整。手牌以**底边中点**为排列中心，轻微重叠并呈**微微扇形**；悬停放大抬起，拖到敌人/队友出牌，单击仍可默认出牌。
 - **手牌卡**：`scenes/Battle/HandCard.tscn` 是游戏内实际使用的手牌（原 `SmallCard.tscn`），**原生尺寸 180×255**，字体与边框按实际像素绘制，不缩放 `600×840` 设计稿，避免文字和边框模糊。支持悬停、拖拽与右键详情信号。
-- **详情卡**：`scenes/Battle/HandCardInfo.tscn` 是右键查看的完整信息卡（原 `BigCard.tscn`），保留 `600×840` 卡面设计；悬停时不再放大或抬起。`TagRegion` 中的标签行来自独立场景 `scenes/Battle/TagLine.tscn`，运行时按卡牌 `tags` 数量实例化多行。右键不再新建详情卡，而是更新并显示 `BattleScene.tscn` 中 `UI/Control/HandCardInfo` 已有实例；按 **1600×900** 视口居中，最大缩放 **0.75**，左键或 Esc 关闭；原 `CardInfoPanel` 已删除。
-- **战斗场景布局**：`BattleScene.tscn` 按绘制区域分为 `Background`、`Toplayer`（标题/回合/ID）、根节点的 `TopRightlayer`（设置/重开/结束回合、`丢弃区域`、`手牌状态`）、`Midlayer`（`PlayerCust` / `EnemyCust` 双方单位区 + `SourceMarker` 来源箭头）、`Handlayer`（`Log` + `HandZone`）和 `UI`（详情卡覆盖层）。`BattleScene.gd` 的 `_build_layout()` 只绑定这些已有节点，不再手工生成 UI；`Next` 保持原坐标，`Setting` 暂为占位，背景铺满视口。
-- **丢弃区**：拖拽卡牌到 `TopRightlayer/丢弃区域` 时高亮该区域，松开鼠标即从 `hand` 移除卡牌并刷新手牌；`TopRightlayer/手牌状态` 实时显示当前手牌数（上限 10）。
-- **卡牌与角色绑定**：`HandZone.owner_resolver` 按 `CardData.owner_hero_id` 找到来源 `Hero` 并传入 `HandCard`；手牌可读取角色的行动点与物理攻击力。行动点不足以支付费用时，手牌费用数字变红；AP 变化会通过 `_refresh_all()` 实时刷新。悬停手牌时，`Midlayer/MarginContainer/Control/SourceMarker` 会移动到来源角色卡上方显示“▼”。
-- **结束回合**：`Next` 点击后禁用以避免重复结算，`_start_turn()` 在新回合重新启用，修复了只能点击一次的问题。
-- **角色卡**：`scenes/Battle/HeroCard.tscn` 与 `EnemyCard.tscn` 是两个独立场景，分别绘制角色与敌人；`UnitCard.gd` 保留为共同基类，负责立绘、名称、距中、血条与边框等共享逻辑。
-- **TAG 文案**：`data/i18n/zh_CN.json` 保存带 `%s` 占位符的 tag 文案模板，`data/tags_values.json` 单独保存数值；`scripts/TagInfoDB.gd` 负责按语言加载并格式化。后期多语言只需新增/修改对应语言的 JSON，数值文件可共用。
-- **代码结构**：手牌区、手牌卡、详情卡、标签行、角色卡、敌人卡分别是 `scenes/Battle/HandZone.tscn`、`HandCard.tscn`、`HandCardInfo.tscn`、`TagLine.tscn`、`HeroCard.tscn`、`EnemyCard.tscn` 独立场景（各带同名脚本），可在编辑器中单独打开，也可在自测里 `instantiate()` 后单卡验证。
-- **随机地图**：根目录 `Map/` 提供类似杀戮尖塔的分层随机地图。`MapGenerator.gd` 按种子生成 15 层节点图：起始战斗层、随机战斗/事件/商店/休息/精英层、倒数第二层休息、终点唯一首领；连线只连接相邻层且保证所有节点可达。`MapScene.tscn` 可 F6 独立预览，点击可达节点推进路径并高亮已走路线。
+- **详情卡**：`scenes/Battle/HandCardInfo.tscn` 是右键查看的完整信息卡（原 `BigCard.tscn`），保留 `600×840` 卡面设计；悬停时不再放大或抬起。`TagRegion` 中的标签行来自独立场景 `scenes/Battle/TagLine.tscn`，运行时按卡牌 `tags` 数量实例化多行。右键不再新建详情卡，而是更新并显示 `BattleScene.tscn` 中 `UI/DetailOverlay/HandCardInfo` 已有实例；按 **1600×900** 视口居中，最大缩放 **0.75**，左键或 Esc 关闭；原 `CardInfoPanel` 已删除。
+- **战斗场景布局**：`BattleScene.tscn` 按绘制区域分为 `Background`、`TopLayer`（标题/回合/ID）、根节点的 `TopRightLayer`（设置/重开/结束回合、弃牌区、手牌状态）、`MidLayer`（`PlayerUnits` / `EnemyUnits` 双方单位区 + `SourceMarker` 来源箭头）、`HandLayer`（`BattleLog` + `HandZone`）和 `UI`（详情卡覆盖层）。所有节点均使用英文命名，中文仅用于显示文案；`BattleScene.gd` 的 `_build_layout()` 只绑定这些已有节点。`EndTurnButton` 保持原坐标，`SettingsButton` 暂为占位，背景铺满视口。
+- **丢弃区**：`TopRightLayer/DiscardZone` 默认隐藏，只有拖拽卡牌进入区域时才显示红色边框区域；松开鼠标即从 `hand` 移除卡牌并刷新手牌，离开或取消拖拽后重新隐藏。`TopRightLayer/HandStatusLabel` 实时显示当前手牌数（上限 10）。
+- **卡牌与角色绑定**：`HandZone.owner_resolver` 按 `CardData.owner_hero_id` 找到来源 `Hero` 并传入 `HandCard`；手牌可读取角色的行动点与物理攻击力。行动点不足以支付费用时，手牌费用数字变红；AP 变化会通过 `_refresh_all()` 实时刷新。悬停手牌时，`MidLayer/BattlefieldMargin/BattlefieldContent/SourceMarker` 会移动到来源角色卡上方显示“▼”。
+- **结束回合**：`EndTurnButton` 点击后禁用以避免重复结算，`_start_turn()` 在新回合重新启用，修复了只能点击一次的问题。
+- **角色卡**：`scenes/Battle/HeroCard.tscn` 与 `EnemyCard.tscn` 是两个独立场景，分别绘制角色与敌人；`UnitCard.gd` 保留为共同基类（`Control`），负责立绘、名称、距中、血条、Hplayer/Aplayer 边框、BuffLayer 与边框等共享逻辑。两张卡根节点统一为 **162×326**（`custom_minimum_size` 与 offset 一致），并在 `UnitCard._ready()` 中显式设为 `SIZE_SHRINK_BEGIN`，防止战斗 HBoxContainer 把 EnemyCard 拉伸成 170×332 这类非预设尺寸。根节点下分 `CardPanel` 卡面与独立的 `BuffLayer` 覆盖层；卡面内是 **150×225** 立绘与 HP/AP 或 HP/护甲分栏。`CardPanel` 用锚点铺满根节点，不能再用固定 offset 或负 `offset_left/right/bottom`，否则根节点与卡面尺寸不一致会造成单位卡互相遮挡。
+- **Buff 显示**：`scenes/Battle/BuffIcon.tscn` 是可复用图标场景，显示 buff 图标与层数，悬停时弹出展开说明。卡外的 `BuffLayer` 使用 4 列 `GridContainer` 自动排布（双方一致）；`UnitCard.set_buffs()` 对容器子节点不手动设置位置，只有普通 `Control` 才按 34px 间距排布。BuffLayer 不属于卡面布局，因此 buff 数量不同不会撑大卡牌，也不会让无 buff 的单位出现空行。HP/AP 文字节点删除时脚本会安全跳过，不再中断 buff 渲染。
+- **Buff 来源**：单位 `data.tags` 会通过 `BUFF_TAGS` 映射成角色专属初始 buff（敏捷/远程/重甲/亡灵等）；战斗中还会显示我方临时护甲与金钱、敌方护甲、箭矢与标记层数。
+- **TAG 与 Buff 文案**：`data/i18n/zh_CN.json` 保存带 `%s` 占位符的 tag 与 buff 文案模板，`data/tags_values.json` 单独保存 tag 数值；`scripts/TagInfoDB.gd` 负责按语言加载并格式化。后期多语言只需新增/修改对应语言的 JSON，数值文件可共用。
+- **代码结构**：手牌区、手牌卡、详情卡、标签行、Buff 图标、角色卡、敌人卡分别是 `scenes/Battle/HandZone.tscn`、`HandCard.tscn`、`HandCardInfo.tscn`、`TagLine.tscn`、`BuffIcon.tscn`、`HeroCard.tscn`、`EnemyCard.tscn` 独立场景（各带同名脚本），可在编辑器中单独打开，也可在自测里 `instantiate()` 后单卡验证。
+- **随机地图**：根目录 `Map/` 提供类似杀戮尖塔的分层随机地图。`MapGenerator.gd` 按种子生成 15 层节点图：起始战斗层、随机战斗/事件/商店/休息/精英层、倒数第二层休息、终点唯一首领；连线只连接相邻层且保证所有节点可达。`MapScene.tscn` 可 F6 独立预览，使用垂直滚动条浏览全部楼层，层间距固定为 `floor_spacing`（默认 110）；点击可达节点推进路径并高亮已走路线。
+- **队形与距离**：我方按“后排在左、前排靠右”排列，敌方按“前排在左、后排靠右”排列，因此盗贼位于弓手右侧且更靠近敌方。距离按距中点的排位计算：前排 1、后排 2，双方相加得到实际距离。
 - **F6 预览**：`HandCardInfo.tscn` 单独运行时加载示例卡并居中显示；`HandCard.tscn` 单独运行时显示原生手牌卡；`HandZone.tscn` 单独运行时铺满视口并放入 5 张手牌卡示例；`Map/MapScene.tscn` 单独运行时显示随机地图。

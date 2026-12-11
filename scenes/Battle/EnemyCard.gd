@@ -2,13 +2,12 @@ class_name EnemyCard
 extends UnitCard
 
 var _armor: Label
-var _intent: Label
 
 func _resolve_nodes() -> void:
 	super._resolve_nodes()
 	if _armor == null:
-		_armor = get_node_or_null("Margin/Content/ArmorLabel") as Label
-		_intent = get_node_or_null("Margin/Content/IntentLabel") as Label
+		_hp_label = get_node_or_null("CardPanel/Margin/Content/HBoxContainer/Hplayer/HpLabel") as Label
+		_armor = get_node_or_null("CardPanel/Margin/Content/HBoxContainer/Aplayer/ApLabel") as Label
 
 func setup(unit_data) -> void:
 	_resolve_nodes()
@@ -17,5 +16,5 @@ func setup(unit_data) -> void:
 func refresh(ctx: Dictionary) -> void:
 	_resolve_nodes()
 	refresh_common(ctx)
-	_armor.text = str(ctx.get("armor_text", ""))
-	_intent.text = str(ctx.get("intent_text", ""))
+	if _armor != null:
+		_armor.text = "甲%d" % int(ctx.get("armor", 0))

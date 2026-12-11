@@ -10,6 +10,17 @@ const BG_PATH := "res://assets/art/backgrounds/battle_bg_placeholder.png"
 const HERO_CARD_SCENE := preload("res://scenes/Battle/HeroCard.tscn")
 const ENEMY_CARD_SCENE := preload("res://scenes/Battle/EnemyCard.tscn")
 
+const BUFF_TAGS := {
+	"敏捷": "agile",
+	"远程": "ranged",
+	"爆发": "burst",
+	"持续伤害": "poison",
+	"重甲": "heavy_armor",
+	"高护甲": "armor",
+	"亡灵": "undead",
+	"构造": "construct",
+}
+
 var party: Array[Hero] = []
 var enemies: Array[Enemy] = []
 var hand: Array[CardData] = []
@@ -58,33 +69,36 @@ func _build_layout() -> void:
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_fill_rect(bg)
 
-	_turn_label = get_node_or_null("Toplayer/MarginContainer/HBoxContainer/TurnLabel") as Label
-	_heroes_input = get_node_or_null("Toplayer/MarginContainer/HBoxContainer/HeroIdsInput") as LineEdit
-	_enemies_input = get_node_or_null("Toplayer/MarginContainer/HBoxContainer/EnemyIdsInput") as LineEdit
+	_turn_label = get_node_or_null("TopLayer/TopMargin/TopBar/TurnLabel") as Label
+	_heroes_input = get_node_or_null("TopLayer/TopMargin/TopBar/HeroIdsInput") as LineEdit
+	_enemies_input = get_node_or_null("TopLayer/TopMargin/TopBar/EnemyIdsInput") as LineEdit
 	if _heroes_input != null:
 		_heroes_input.text = ", ".join(hero_ids)
 	if _enemies_input != null:
 		_enemies_input.text = ", ".join(enemy_ids)
 
-	_end_turn_button = get_node_or_null("TopRightlayer/Next") as Button
+	_end_turn_button = get_node_or_null("TopRightLayer/EndTurnButton") as Button
 	if _end_turn_button != null:
 		_end_turn_button.pressed.connect(_on_end_turn)
-	var reload_button := get_node_or_null("TopRightlayer/VBoxContainer/Reload") as Button
+	var reload_button := get_node_or_null("TopRightLayer/TopRightButtons/ReloadButton") as Button
 	if reload_button != null:
 		reload_button.pressed.connect(_on_restart_pressed)
-	var setting_button := get_node_or_null("TopRightlayer/VBoxContainer/Setting") as Button
+	var setting_button := get_node_or_null("TopRightLayer/TopRightButtons/SettingsButton") as Button
 	if setting_button != null:
 		setting_button.pressed.connect(func(): _log_line("设置面板暂未实现"))
-	_discard_zone = get_node_or_null("TopRightlayer/丢弃区域") as Control
-	_hand_status_label = get_node_or_null("TopRightlayer/手牌状态") as Label
+	_discard_zone = get_node_or_null("TopRightLayer/DiscardZone") as Control
+	_hand_status_label = get_node_or_null("TopRightLayer/HandStatusLabel") as Label
+	if _discard_zone != null:
+		_discard_zone.visible = false
+		_style_discard_zone()
 
-	_hero_container = get_node_or_null("Midlayer/MarginContainer/Control/PlayerCust") as HBoxContainer
-	_enemy_container = get_node_or_null("Midlayer/MarginContainer/Control/EnemyCust") as HBoxContainer
-	_source_marker = get_node_or_null("Midlayer/MarginContainer/Control/SourceMarker") as Label
+	_hero_container = get_node_or_null("MidLayer/BattlefieldMargin/BattlefieldContent/PlayerUnits") as HBoxContainer
+	_enemy_container = get_node_or_null("MidLayer/BattlefieldMargin/BattlefieldContent/EnemyUnits") as HBoxContainer
+	_source_marker = get_node_or_null("MidLayer/BattlefieldMargin/BattlefieldContent/SourceMarker") as Label
 	if _source_marker != null:
 		_source_marker.visible = false
 
-	_hand_box = get_node_or_null("Handlayer/HandZone") as HandZone
+	_hand_box = get_node_or_null("HandLayer/HandZone") as HandZone
 	if _hand_box != null:
 		_hand_box.fan_angle = hand_fan_angle
 		_hand_box.owner_resolver = func(card): return _find_owner(card)
@@ -93,12 +107,12 @@ func _build_layout() -> void:
 		_hand_box.card_drag_requested.connect(_on_card_drag_requested)
 		_hand_box.card_detail_requested.connect(_show_card_detail)
 
-	_log = get_node_or_null("Handlayer/Log") as RichTextLabel
+	_log = get_node_or_null("HandLayer/BattleLog") as RichTextLabel
 	if _log != null:
 		_log.scroll_following = true
 
-	_ui_overlay = get_node_or_null("UI/Control") as Control
-	_detail_card = get_node_or_null("UI/Control/HandCardInfo") as HandCardInfo
+	_ui_overlay = get_node_or_null("UI/DetailOverlay") as Control
+	_detail_card = get_node_or_null("UI/DetailOverlay/HandCardInfo") as HandCardInfo
 	if _ui_overlay != null:
 		_ui_overlay.visible = false
 
@@ -132,10 +146,10 @@ func dispose() -> void:
 				panel.free()
 		panel_dict.clear()
 
-func _assign_rows(units: Array) -> void:
+func _assign_rows(units: Array, hero_side: bool) -> void:
 	units.sort_custom(func(a, b):
 		if a.row != b.row:
-			return a.row == "前排"
+			return a.row == "后排" if hero_side else a.row == "前排"
 		return a.slot < b.slot
 	)
 	var has_front := false
@@ -182,8 +196,8 @@ func _refresh_formation() -> void:
 	for unit in enemies:
 		if unit.hp > 0:
 			enemy_alive.append(unit)
-	_assign_rows(hero_alive)
-	_assign_rows(enemy_alive)
+	_assign_rows(hero_alive, true)
+	_assign_rows(enemy_alive, false)
 	_build_rows(hero_alive, _hero_rows, _hero_panels, _hero_container)
 	_build_rows(enemy_alive, _enemy_rows, _enemy_panels, _enemy_container)
 
@@ -394,6 +408,25 @@ func _discard_card(card: CardData) -> void:
 	_rebuild_hand()
 	_refresh_all()
 
+func _set_discard_zone_visible(value: bool) -> void:
+	if _discard_zone == null:
+		return
+	_discard_zone.visible = value
+	if not value:
+		_discard_zone.modulate = Color.WHITE
+
+func _style_discard_zone() -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.18, 0.04, 0.05, 0.92)
+	style.border_color = Color(0.95, 0.20, 0.20, 1.0)
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	_discard_zone.add_theme_stylebox_override("panel", style)
+
 func _input(event: InputEvent) -> void:
 	if _detail_card != null and _detail_card.visible:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -428,8 +461,10 @@ func _process(_delta: float) -> void:
 		var start := _drag_source_button.get_global_rect().position + Vector2(60, 40)
 		_drag_line.points = PackedVector2Array([start, mouse])
 	_update_target_highlight(mouse)
-	if _discard_zone != null:
-		_discard_zone.modulate = Color(1.4, 1.1, 0.6) if _is_over_discard_zone(mouse) else Color.WHITE
+	var over_discard := _is_over_discard_zone(mouse)
+	_set_discard_zone_visible(over_discard)
+	if over_discard and _discard_zone != null:
+		_discard_zone.modulate = Color(1.25, 0.9, 0.9)
 
 func _start_card_drag(card: CardData, card_node: Control) -> void:
 	if card == null or _finished:
@@ -463,8 +498,7 @@ func _cancel_card_drag() -> void:
 	_drag_source_button = null
 	_drag_ghost = null
 	_drag_line = null
-	if _discard_zone != null:
-		_discard_zone.modulate = Color.WHITE
+	_set_discard_zone_visible(false)
 	_clear_target_highlight()
 
 func _target_under_mouse(mouse: Vector2):
@@ -701,24 +735,44 @@ func _log_line(text: String) -> void:
 	if _log != null:
 		_log.add_text(text + "\n")
 
+func _append_buff(buffs: Array[Dictionary], buff_id: String, stacks: int) -> void:
+	if buff_id.is_empty() or stacks <= 0:
+		return
+	for buff in buffs:
+		if str(buff.get("id", "")) == buff_id:
+			buff["stacks"] = int(buff.get("stacks", 0)) + stacks
+			return
+	buffs.append({"id": buff_id, "stacks": stacks})
+
+func _tag_buffs(tags: Array[String]) -> Array[Dictionary]:
+	var buffs: Array[Dictionary] = []
+	for tag in tags:
+		if BUFF_TAGS.has(tag):
+			_append_buff(buffs, str(BUFF_TAGS[tag]), 1)
+	return buffs
+
 func _refresh_all() -> void:
 	for hero in party:
 		var card := _hero_panels.get(hero, {}).get("node") as UnitCard
 		if card == null:
 			continue
-		var extra := ""
+		var hero_buffs: Array[Dictionary] = _tag_buffs(hero.data.tags)
+		var bonus_armor := int(_hero_bonus_armor.get(hero, 0))
+		_append_buff(hero_buffs, "armor", bonus_armor)
 		if hero is Rogue:
-			extra = "金%d" % (hero as Rogue).gold
+			_append_buff(hero_buffs, "gold", (hero as Rogue).gold)
 		card.refresh({
 			"name": hero.data.name,
 			"hp": hero.hp,
 			"max_hp": hero.data.max_hp,
 			"ap": hero.ap,
 			"ap_cap": hero.ap_cap,
-			"bonus_armor": int(_hero_bonus_armor.get(hero, 0)),
+			"bonus_armor": bonus_armor,
+			"armor": hero.data.armor + bonus_armor,
+			"armor_type": hero.data.armor_type,
 			"stress": hero.stress,
 			"stress_cap": hero.stress_cap,
-			"extra": extra,
+			"buffs": hero_buffs,
 		})
 	for enemy in enemies:
 		var card := _enemy_panels.get(enemy, {}).get("node") as UnitCard
@@ -730,12 +784,17 @@ func _refresh_all() -> void:
 			var idx := int(_intent_index.get(enemy, 0))
 			var intent: Dictionary = intents[idx % intents.size()]
 			intent_text = "意图 %s %s" % [str(intent.get("type", "?")), str(intent.get("value", intent.get("physical", "")))]
+		var enemy_buffs: Array[Dictionary] = _tag_buffs(enemy.data.tags)
+		_append_buff(enemy_buffs, "armor", enemy.bonus_armor)
+		_append_buff(enemy_buffs, "arrow", enemy.arrow_stacks)
+		_append_buff(enemy_buffs, "mark", int(_marks.get(enemy, 0)))
 		card.refresh({
 			"name": enemy.data.name,
 			"hp": enemy.hp,
 			"max_hp": enemy.data.max_hp,
-			"armor_text": "甲%d %s +%d 箭%d" % [enemy.data.armor, enemy.data.armor_type, enemy.bonus_armor, enemy.arrow_stacks],
+			"armor": enemy.data.armor + enemy.bonus_armor,
 			"intent_text": intent_text,
+			"buffs": enemy_buffs,
 		})
 	if _hand_box != null:
 		_hand_box.refresh_cards()

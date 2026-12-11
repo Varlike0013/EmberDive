@@ -38,3 +38,15 @@ offset_top = 24.0
 offset_right = 1560.0
 offset_bottom = 68.0
 text = "重新生成"
+
+[node name="MapScroll" type="ScrollContainer" parent="."]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 110.0
+offset_right = 1580.0
+offset_bottom = 880.0
+horizontal_scroll_mode = 0
+
+[node name="MapContent" type="Control" parent="MapScroll"]
+custom_minimum_size = Vector2(1560, 1720)
+layout_mode = 2

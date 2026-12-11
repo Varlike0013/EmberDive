@@ -1,7 +1,9 @@
 [gd_scene format=3 uid="uid://dy4o3fktl7kyl"]
 
 [ext_resource type="Script" uid="uid://bbalap28opums" path="res://scenes/Battle/BattleScene.gd" id="1_battle"]
+[ext_resource type="PackedScene" uid="uid://dn4pbrjbjw0b4" path="res://scenes/Battle/EnemyCard.tscn" id="2_85vv1"]
 [ext_resource type="PackedScene" uid="uid://cpawwveqp773a" path="res://scenes/Battle/HandCardInfo.tscn" id="2_j5y70"]
+[ext_resource type="PackedScene" uid="uid://h03r0nc7hvmx" path="res://scenes/Battle/HeroCard.tscn" id="2_nckk0"]
 [ext_resource type="PackedScene" uid="uid://cexnaall0yv4q" path="res://scenes/Battle/HandZone.tscn" id="3_hand_zone"]
 
 [node name="BattleScene" type="Control" unique_id=1794966048]
@@ -14,16 +16,19 @@ grow_vertical = 2
 script = ExtResource("1_battle")
 
 [node name="Background" type="TextureRect" parent="." unique_id=145155793]
-layout_mode = 0
-offset_right = 40.0
-offset_bottom = 40.0
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="Toplayer" type="Control" parent="." unique_id=1683821390]
+[node name="TopLayer" type="Control" parent="." unique_id=1683821390]
 anchors_preset = 0
 offset_right = 1596.0
 offset_bottom = 90.0
 
-[node name="MarginContainer" type="MarginContainer" parent="Toplayer" unique_id=1977084838]
+[node name="TopMargin" type="MarginContainer" parent="TopLayer" unique_id=1977084838]
 layout_mode = 0
 offset_right = 40.0
 offset_bottom = 40.0
@@ -32,74 +37,86 @@ theme_override_constants/margin_top = 30
 theme_override_constants/margin_right = 30
 theme_override_constants/margin_bottom = 30
 
-[node name="HBoxContainer" type="HBoxContainer" parent="Toplayer/MarginContainer" unique_id=927624976]
+[node name="TopBar" type="HBoxContainer" parent="TopLayer/TopMargin" unique_id=927624976]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="Label" type="Label" parent="Toplayer/MarginContainer/HBoxContainer" unique_id=46013984]
+[node name="TitleLabel" type="Label" parent="TopLayer/TopMargin/TopBar" unique_id=46013984]
 layout_mode = 2
 theme_override_font_sizes/font_size = 25
 text = "余烬潜渊-战斗测试"
 
-[node name="TurnLabel" type="Label" parent="Toplayer/MarginContainer/HBoxContainer" unique_id=674274865]
+[node name="TurnLabel" type="Label" parent="TopLayer/TopMargin/TopBar" unique_id=674274865]
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "回合 0"
 
-[node name="HeroIdsLabel" type="Label" parent="Toplayer/MarginContainer/HBoxContainer" unique_id=1359750286]
+[node name="HeroIdsLabel" type="Label" parent="TopLayer/TopMargin/TopBar" unique_id=1359750286]
 layout_mode = 2
 text = "我方ID:"
 
-[node name="HeroIdsInput" type="LineEdit" parent="Toplayer/MarginContainer/HBoxContainer" unique_id=1543149859]
+[node name="HeroIdsInput" type="LineEdit" parent="TopLayer/TopMargin/TopBar" unique_id=1543149859]
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
 text = "rogue, archer"
 
-[node name="EnemyIdsLabel" type="Label" parent="Toplayer/MarginContainer/HBoxContainer" unique_id=1130275997]
+[node name="EnemyIdsLabel" type="Label" parent="TopLayer/TopMargin/TopBar" unique_id=1130275997]
 layout_mode = 2
 text = "敌方ID:"
 
-[node name="EnemyIdsInput" type="LineEdit" parent="Toplayer/MarginContainer/HBoxContainer" unique_id=1819243714]
+[node name="EnemyIdsInput" type="LineEdit" parent="TopLayer/TopMargin/TopBar" unique_id=1819243714]
 custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
 text = "skeleton, stone_golem"
 
-[node name="Midlayer" type="Control" parent="." unique_id=703800944]
+[node name="MidLayer" type="Control" parent="." unique_id=703800944]
 anchors_preset = 0
 offset_top = 180.0
 offset_right = 1600.0
 offset_bottom = 630.0
 
-[node name="MarginContainer" type="MarginContainer" parent="Midlayer" unique_id=836128151]
+[node name="BattlefieldMargin" type="MarginContainer" parent="MidLayer" unique_id=836128151]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 100
+theme_override_constants/margin_left = 70
 theme_override_constants/margin_top = 30
-theme_override_constants/margin_right = 100
+theme_override_constants/margin_right = 70
 theme_override_constants/margin_bottom = 30
 
-[node name="Control" type="Control" parent="Midlayer/MarginContainer" unique_id=796625066]
+[node name="BattlefieldContent" type="Control" parent="MidLayer/BattlefieldMargin" unique_id=796625066]
 layout_mode = 2
 
-[node name="PlayerCust" type="HBoxContainer" parent="Midlayer/MarginContainer/Control" unique_id=1294527986]
+[node name="PlayerUnits" type="HBoxContainer" parent="MidLayer/BattlefieldMargin/BattlefieldContent" unique_id=1294527986]
 layout_mode = 0
-offset_right = 650.0
+offset_right = 700.0
 offset_bottom = 390.0
 theme_override_constants/separation = 16
 alignment = 2
 
-[node name="EnemyCust" type="HBoxContainer" parent="Midlayer/MarginContainer/Control" unique_id=422768361]
+[node name="HeroCard" parent="MidLayer/BattlefieldMargin/BattlefieldContent/PlayerUnits" unique_id=1884290381 instance=ExtResource("2_nckk0")]
+layout_mode = 2
+
+[node name="HeroCard2" parent="MidLayer/BattlefieldMargin/BattlefieldContent/PlayerUnits" unique_id=1974196681 instance=ExtResource("2_nckk0")]
+layout_mode = 2
+
+[node name="EnemyUnits" type="HBoxContainer" parent="MidLayer/BattlefieldMargin/BattlefieldContent" unique_id=422768361]
 layout_mode = 0
-offset_left = 750.0
-offset_right = 1400.0
+offset_left = 760.0
+offset_right = 1460.0
 offset_bottom = 390.0
 theme_override_constants/separation = 16
 
-[node name="SourceMarker" type="Label" parent="Midlayer/MarginContainer/Control" unique_id=1844696595]
+[node name="EnemyCard" parent="MidLayer/BattlefieldMargin/BattlefieldContent/EnemyUnits" unique_id=1418617937 instance=ExtResource("2_85vv1")]
+layout_mode = 2
+
+[node name="EnemyCard2" parent="MidLayer/BattlefieldMargin/BattlefieldContent/EnemyUnits" unique_id=1547546456 instance=ExtResource("2_85vv1")]
+layout_mode = 2
+
+[node name="SourceMarker" type="Label" parent="MidLayer/BattlefieldMargin/BattlefieldContent" unique_id=1844696595]
 visible = false
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 0
@@ -108,7 +125,7 @@ text = "▼"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TopRightlayer" type="Control" parent="." unique_id=347050616]
+[node name="TopRightLayer" type="Control" parent="." unique_id=347050616]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -118,25 +135,25 @@ offset_right = -4.0
 offset_bottom = 109.0
 grow_horizontal = 0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="TopRightlayer" unique_id=1261706322]
+[node name="TopRightButtons" type="VBoxContainer" parent="TopRightLayer" unique_id=1261706322]
 layout_mode = 0
 offset_left = 100.0
 offset_right = 200.0
 offset_bottom = 90.0
 
-[node name="Setting" type="Button" parent="TopRightlayer/VBoxContainer" unique_id=715955358]
+[node name="SettingsButton" type="Button" parent="TopRightLayer/TopRightButtons" unique_id=715955358]
 custom_minimum_size = Vector2(100, 50)
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "设置"
 
-[node name="Reload" type="Button" parent="TopRightlayer/VBoxContainer" unique_id=761261384]
+[node name="ReloadButton" type="Button" parent="TopRightLayer/TopRightButtons" unique_id=761261384]
 custom_minimum_size = Vector2(100, 50)
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "重开"
 
-[node name="Next" type="Button" parent="TopRightlayer" unique_id=1622549145]
+[node name="EndTurnButton" type="Button" parent="TopRightLayer" unique_id=1622549145]
 custom_minimum_size = Vector2(100, 50)
 layout_mode = 0
 offset_left = 64.0
@@ -146,13 +163,7 @@ offset_bottom = 504.0
 theme_override_font_sizes/font_size = 28
 text = "结束回合"
 
-[node name="丢弃区域" type="Control" parent="TopRightlayer" unique_id=649936850]
-anchors_preset = 0
-offset_top = 318.0
-offset_right = 207.0
-offset_bottom = 700.0
-
-[node name="手牌状态" type="Label" parent="TopRightlayer" unique_id=2024002894]
+[node name="HandStatusLabel" type="Label" parent="TopRightLayer" unique_id=2024002894]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -165,7 +176,24 @@ grow_horizontal = 0
 theme_override_font_sizes/font_size = 25
 text = "手牌状态：5/10"
 
-[node name="Handlayer" type="Control" parent="." unique_id=1428229867]
+[node name="DiscardZone" type="PanelContainer" parent="TopRightLayer" unique_id=1996823451]
+visible = false
+layout_mode = 0
+offset_top = 318.0
+offset_right = 207.0
+offset_bottom = 700.0
+
+[node name="DiscardHint" type="Label" parent="TopRightLayer/DiscardZone" unique_id=24324339]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "弃
+牌
+区
+域"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HandLayer" type="Control" parent="." unique_id=1428229867]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -174,7 +202,7 @@ offset_top = -115.0
 offset_right = 1598.0
 grow_vertical = 0
 
-[node name="Log" type="RichTextLabel" parent="Handlayer" unique_id=313099109]
+[node name="BattleLog" type="RichTextLabel" parent="HandLayer" unique_id=313099109]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -184,7 +212,7 @@ offset_bottom = 110.0
 grow_horizontal = 2
 scroll_following = true
 
-[node name="HandZone" parent="Handlayer" unique_id=2122638443 instance=ExtResource("3_hand_zone")]
+[node name="HandZone" parent="HandLayer" unique_id=2122638443 instance=ExtResource("3_hand_zone")]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -194,14 +222,15 @@ offset_right = 1600.0
 grow_vertical = 0
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=1855606763]
+visible = false
 
-[node name="Control" type="Control" parent="UI" unique_id=1194042736]
+[node name="DetailOverlay" type="Control" parent="UI" unique_id=1194042736]
 layout_mode = 3
 anchors_preset = 0
 offset_right = 1603.0
 offset_bottom = 904.0
 
-[node name="HandCardInfo" parent="UI/Control" unique_id=1074892039 instance=ExtResource("2_j5y70")]
+[node name="HandCardInfo" parent="UI/DetailOverlay" unique_id=1074892039 instance=ExtResource("2_j5y70")]
 layout_mode = 0
 offset_left = 382.0
 offset_top = 94.0

@@ -25,6 +25,9 @@ const TYPE_COLORS := {
 
 @export var seed_value: int = 0
 @export var floors: int = 15
+@export var floor_spacing: float = 110.0
+@export var map_margin_x: float = 90.0
+@export var map_margin_y: float = 90.0
 
 var map_data = null
 var current_node_id: int = -1
@@ -44,26 +47,42 @@ func _ready() -> void:
 	generate_map(seed_value)
 
 func _build_layers() -> void:
-	_edge_layer = get_node_or_null("EdgeLayer") as Control
+	var content := _map_content()
+	if content == null:
+		return
+	_edge_layer = content.get_node_or_null("EdgeLayer") as Control
 	if _edge_layer == null:
 		_edge_layer = Control.new()
 		_edge_layer.name = "EdgeLayer"
 		_edge_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_edge_layer)
-		move_child(_edge_layer, 0)
-	_node_layer = get_node_or_null("NodeLayer") as Control
+		content.add_child(_edge_layer)
+		content.move_child(_edge_layer, 0)
+	_node_layer = content.get_node_or_null("NodeLayer") as Control
 	if _node_layer == null:
 		_node_layer = Control.new()
 		_node_layer.name = "NodeLayer"
 		_node_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_node_layer)
-		move_child(_node_layer, 1)
+		content.add_child(_node_layer)
+		content.move_child(_node_layer, 1)
+
+func _map_content() -> Control:
+	return get_node_or_null("MapScroll/MapContent") as Control
+
+func _update_content_size() -> void:
+	var content := _map_content()
+	if content == null:
+		return
+	var total_height := map_margin_y * 2.0 + floor_spacing * float(maxi(1, floors - 1))
+	var content_size := Vector2(maxf(size.x, 600.0), total_height)
+	content.custom_minimum_size = content_size
+	content.size = content_size
 
 func generate_map(new_seed: int = 0) -> void:
 	seed_value = new_seed
 	map_data = MapGeneratorScript.generate(seed_value, floors)
 	current_node_id = -1
 	path.clear()
+	_update_content_size()
 	_rebuild_view()
 	_update_info()
 
@@ -125,14 +144,13 @@ func _rebuild_view() -> void:
 
 func _node_position(node_id: int) -> Vector2:
 	var node: Dictionary = map_data.get_node(node_id)
-	var margin_x := 90.0
-	var margin_y := 130.0
-	var usable := size - Vector2(margin_x * 2.0, margin_y * 2.0)
-	usable.x = maxf(usable.x, 200.0)
-	usable.y = maxf(usable.y, 200.0)
+	var content := _map_content()
+	var view_size := content.size if content != null else size
+	var usable_x := maxf(view_size.x - map_margin_x * 2.0, 200.0)
+	var usable_y := maxf(view_size.y - map_margin_y * 2.0, 200.0)
 	return Vector2(
-		margin_x + float(node.get("x", 0.5)) * usable.x,
-		size.y - margin_y - float(node.get("y", 0.0)) * usable.y
+		map_margin_x + float(node.get("x", 0.5)) * usable_x,
+		view_size.y - map_margin_y - float(node.get("y", 0.0)) * usable_y
 	)
 
 func _style_button(button: Button, node_type: String) -> void:
@@ -196,4 +214,5 @@ func _clear_children(node: Node) -> void:
 
 func _on_resized() -> void:
 	if map_data != null:
+		_update_content_size()
 		_rebuild_view()
