@@ -1,0 +1,194 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/Title/TitleScreen.gd" id="1_title"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/battle_bg_placeholder.png" id="2_bg"]
+
+[node name="TitleScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+modulate = Color(0.35, 0.28, 0.32, 1)
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.025, 0.04, 0.55)
+mouse_filter = 2
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 150.0
+offset_right = 760.0
+offset_bottom = 240.0
+theme_override_font_sizes/font_size = 64
+text = "余烬深潜"
+
+[node name="SubtitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 144.0
+offset_top = 246.0
+offset_right = 760.0
+offset_bottom = 286.0
+theme_override_font_sizes/font_size = 22
+text = "EmberDive · 深入余烬之下"
+
+[node name="Menu" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 360.0
+offset_right = 420.0
+offset_bottom = 620.0
+theme_override_constants/separation = 14
+
+[node name="NewGameButton" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "新游戏"
+
+[node name="ContinueButton" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "继续游戏"
+
+[node name="SettingsButton" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "设置"
+
+[node name="ExitButton" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "退出游戏"
+
+[node name="StatusLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 144.0
+offset_top = 690.0
+offset_right = 900.0
+offset_bottom = 750.0
+theme_override_font_sizes/font_size = 20
+text = ""
+autowrap_mode = 2
+
+[node name="SlotPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 820.0
+offset_top = 180.0
+offset_right = 1460.0
+offset_bottom = 720.0
+
+[node name="SlotMargin" type="MarginContainer" parent="SlotPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="SlotVBox" type="VBoxContainer" parent="SlotPanel/SlotMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="SlotTitle" type="Label" parent="SlotPanel/SlotMargin/SlotVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "选择存档"
+horizontal_alignment = 1
+
+[node name="SlotList" type="VBoxContainer" parent="SlotPanel/SlotMargin/SlotVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="SlotButton1" type="Button" parent="SlotPanel/SlotMargin/SlotVBox/SlotList"]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+text = "存档 1：空"
+
+[node name="SlotButton2" type="Button" parent="SlotPanel/SlotMargin/SlotVBox/SlotList"]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+text = "存档 2：空"
+
+[node name="SlotButton3" type="Button" parent="SlotPanel/SlotMargin/SlotVBox/SlotList"]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+text = "存档 3：空"
+
+[node name="SlotBackButton" type="Button" parent="SlotPanel/SlotMargin/SlotVBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "返回"
+
+[node name="SettingsPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 820.0
+offset_top = 230.0
+offset_right = 1400.0
+offset_bottom = 600.0
+
+[node name="SettingsMargin" type="MarginContainer" parent="SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="SettingsVBox" type="VBoxContainer" parent="SettingsPanel/SettingsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="SettingsTitle" type="Label" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "设置"
+horizontal_alignment = 1
+
+[node name="VolumeLabel" type="Label" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "主音量"
+
+[node name="VolumeSlider" type="HSlider" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+max_value = 100.0
+value = 80.0
+
+[node name="FullscreenCheck" type="CheckBox" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "全屏显示"
+
+[node name="SettingsBackButton" type="Button" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "返回"

@@ -23,9 +23,9 @@ grow_vertical = 2
 [node name="Margin" type="MarginContainer" parent="CardPanel" unique_id=30220051]
 layout_mode = 2
 theme_override_constants/margin_left = 4
-theme_override_constants/margin_top = 4
+theme_override_constants/margin_top = 3
 theme_override_constants/margin_right = 4
-theme_override_constants/margin_bottom = 4
+theme_override_constants/margin_bottom = 3
 
 [node name="Content" type="VBoxContainer" parent="CardPanel/Margin" unique_id=321574806]
 layout_mode = 2
@@ -59,6 +59,7 @@ show_percentage = false
 [node name="HBoxContainer" type="HBoxContainer" parent="CardPanel/Margin/Content" unique_id=1659582375]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
+theme_override_constants/separation = 0
 
 [node name="Hplayer" type="PanelContainer" parent="CardPanel/Margin/Content/HBoxContainer" unique_id=166711912]
 custom_minimum_size = Vector2(75, 0)

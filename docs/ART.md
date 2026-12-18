@@ -199,11 +199,20 @@ text, watermark, card frame, border, blurry, extra limbs
 - **丢弃区**：`TopRightLayer/DiscardZone` 默认隐藏，只有拖拽卡牌进入区域时才显示红色边框区域；松开鼠标即从 `hand` 移除卡牌并刷新手牌，离开或取消拖拽后重新隐藏。`TopRightLayer/HandStatusLabel` 实时显示当前手牌数（上限 10）。
 - **卡牌与角色绑定**：`HandZone.owner_resolver` 按 `CardData.owner_hero_id` 找到来源 `Hero` 并传入 `HandCard`；手牌可读取角色的行动点与物理攻击力。行动点不足以支付费用时，手牌费用数字变红；AP 变化会通过 `_refresh_all()` 实时刷新。悬停手牌时，`MidLayer/BattlefieldMargin/BattlefieldContent/SourceMarker` 会移动到来源角色卡上方显示“▼”。
 - **结束回合**：`EndTurnButton` 点击后禁用以避免重复结算，`_start_turn()` 在新回合重新启用，修复了只能点击一次的问题。
-- **角色卡**：`scenes/Battle/HeroCard.tscn` 与 `EnemyCard.tscn` 是两个独立场景，分别绘制角色与敌人；`UnitCard.gd` 保留为共同基类（`Control`），负责立绘、名称、距中、血条、Hplayer/Aplayer 边框、BuffLayer 与边框等共享逻辑。两张卡根节点统一为 **162×326**（`custom_minimum_size` 与 offset 一致），并在 `UnitCard._ready()` 中显式设为 `SIZE_SHRINK_BEGIN`，防止战斗 HBoxContainer 把 EnemyCard 拉伸成 170×332 这类非预设尺寸。根节点下分 `CardPanel` 卡面与独立的 `BuffLayer` 覆盖层；卡面内是 **150×225** 立绘与 HP/AP 或 HP/护甲分栏。`CardPanel` 用锚点铺满根节点，不能再用固定 offset 或负 `offset_left/right/bottom`，否则根节点与卡面尺寸不一致会造成单位卡互相遮挡。
+- **角色卡**：`scenes/Battle/HeroCard.tscn` 与 `EnemyCard.tscn` 是两个独立场景，分别绘制角色与敌人；`UnitCard.gd` 保留为共同基类（`Control`），负责立绘、名称、距中、血条、Hplayer/Aplayer 边框、BuffLayer 与边框等共享逻辑。两张卡根节点统一为 **162×326**（`custom_minimum_size` 与 offset 一致），并在 `UnitCard._ready()` 中显式设为 `SIZE_SHRINK_BEGIN`，防止战斗 HBoxContainer 拉伸。根节点下分 `CardPanel` 卡面与独立的 `BuffLayer` 覆盖层；卡面内是 **150×225** 立绘与 HP/AP 或 HP/护甲分栏。`CardPanel` 的 `StyleBoxFlat` 不再额外添加内容边距（内边距由 `MarginContainer` 负责），HBox 分栏间距为 0、上下内边距为 3，因此卡面最小尺寸恰好是 **162×326**，不会像之前那样因双倍边距变成 170×332。`CardPanel` 用锚点铺满根节点，不能再用固定 offset 或负 `offset_left/right/bottom`。
 - **Buff 显示**：`scenes/Battle/BuffIcon.tscn` 是可复用图标场景，显示 buff 图标与层数，悬停时弹出展开说明。卡外的 `BuffLayer` 使用 4 列 `GridContainer` 自动排布（双方一致）；`UnitCard.set_buffs()` 对容器子节点不手动设置位置，只有普通 `Control` 才按 34px 间距排布。BuffLayer 不属于卡面布局，因此 buff 数量不同不会撑大卡牌，也不会让无 buff 的单位出现空行。HP/AP 文字节点删除时脚本会安全跳过，不再中断 buff 渲染。
 - **Buff 来源**：单位 `data.tags` 会通过 `BUFF_TAGS` 映射成角色专属初始 buff（敏捷/远程/重甲/亡灵等）；战斗中还会显示我方临时护甲与金钱、敌方护甲、箭矢与标记层数。
 - **TAG 与 Buff 文案**：`data/i18n/zh_CN.json` 保存带 `%s` 占位符的 tag 与 buff 文案模板，`data/tags_values.json` 单独保存 tag 数值；`scripts/TagInfoDB.gd` 负责按语言加载并格式化。后期多语言只需新增/修改对应语言的 JSON，数值文件可共用。
 - **代码结构**：手牌区、手牌卡、详情卡、标签行、Buff 图标、角色卡、敌人卡分别是 `scenes/Battle/HandZone.tscn`、`HandCard.tscn`、`HandCardInfo.tscn`、`TagLine.tscn`、`BuffIcon.tscn`、`HeroCard.tscn`、`EnemyCard.tscn` 独立场景（各带同名脚本），可在编辑器中单独打开，也可在自测里 `instantiate()` 后单卡验证。
-- **随机地图**：根目录 `Map/` 提供类似杀戮尖塔的分层随机地图。`MapGenerator.gd` 按种子生成 15 层节点图：起始战斗层、随机战斗/事件/商店/休息/精英层、倒数第二层休息、终点唯一首领；连线只连接相邻层且保证所有节点可达。`MapScene.tscn` 可 F6 独立预览，使用垂直滚动条浏览全部楼层，层间距固定为 `floor_spacing`（默认 110）；点击可达节点推进路径并高亮已走路线。
+- **测试结构**：`tests/TestSuite.gd` 提供统一断言基类；`tests/suites/` 按场景拆分为 `RulesTest.gd`、`BattleTest.gd`、`MapTest.gd`、`TownTest.gd`、`SaveFlowTest.gd`，各自可单独执行。`tests/FullGameTest.gd` 运行全部 suite 并追加“新游戏→城镇→MAP→存档重载→对局结算”端到端流程。`tests/TestRunner.gd` 默认跑 full，也支持 `-- --suite=rules|battle|map|town|save|full` 单独运行；headless 启动 `Main.tscn` 仍会自动跑测试并退出。
+- **标题与存档**：`scenes/Title/TitleScreen.tscn` 是游戏入口（`Main.tscn` 非 headless 时跳转过去），提供新游戏、继续游戏选档、设置、退出。`autoload/SaveManager.gd` 管理最多 3 个存档槽（`user://saves/slot_N.json`）：“新游戏”自动使用首个空槽，三槽全满时只提示不覆盖；继续游戏打开 3 槽列表，按状态跳转城镇或 MAP。设置（主音量、全屏）写入 `user://settings.cfg`。新游戏初始给 20 金币与基础材料，便于直接体验城镇设施。
+- **城镇**：`scenes/Town/TownScene.tscn` 包含旅馆、酒馆、铁匠铺三个可点击设施入口与右侧操作面板，以及“出发 · 前往地图”和“返回标题”。
+  - **旅馆**：花费金币恢复角色生命并降低压力，恢复量受旅馆等级影响；可消耗金币 + 铁锈升级旅馆（最高 3 级）。
+  - **酒馆**：从已解锁角色中选择 1–4 人出战队伍，编成会用于下一次出发；招募区显示当前已解锁角色与后续解锁提示。
+  - **铁匠铺**：材料背包展示 5 种材料并支持分类筛选；可消耗金币/材料锻造 `rusty_dagger`（`data/equipment/rusty_dagger.tres`），并把背包装备装配到角色装备槽（槽位数来自 `HeroData.equip_slots`，共鸣效果留到 P6）。`systems/EquipmentSystem.gd` 负责锻造与装配校验。
+  - 城镇所有操作立即写入当前存档槽；读档恢复金币、材料、旅馆等级、角色 HP/压力、编队与装备槽位。
+- **对局状态（P1）**：`SaveManager` 的 `run` 保存地图种子/路径/已完成节点、局内金币与队伍运行时状态（HP/AP/压力/站位/牌池/盗贼金币）；进入战斗后不写存档。战斗胜利后通过 `SaveManager.commit_battle_victory()` 提交队伍状态、牌池、金币与节点完成，再回 MAP；读档可恢复完整对局状态。
+- **MAP / 战斗 / 奖励流转**：`scenes/Map/MapScene.tscn` 在存档模式下隐藏“重新生成”，显示“返回城镇”可主动撤离；从存档恢复种子、路径与已完成节点。选择战斗/精英/首领节点时不覆盖 MAP 存档，而是带上下文进入 `BattleScene`；普通/精英胜利进入 `scenes/Reward/RewardScene.tscn` 领取金币与三选一卡牌（按队伍角色过滤）后写档回 MAP，首领胜利/失败结算奖励并回城镇。非战斗节点当前直接完成并写档。战斗场景不写存档，因此战斗中退出不会覆盖上次 MAP 状态。
+- **随机地图**：`scenes/Map/` 提供类似杀戮尖塔的分层随机地图。`MapGenerator.gd` 按种子生成 15 层节点图：起始战斗层、随机战斗/事件/商店/休息/精英层、倒数第二层休息、终点唯一首领；连线只连接相邻层且保证所有节点可达。`MapScene.tscn` 可 F6 独立预览，使用垂直滚动条浏览全部楼层，层间距固定为 `floor_spacing`（默认 110）；点击可达节点推进路径并高亮已走路线。
 - **队形与距离**：我方按“后排在左、前排靠右”排列，敌方按“前排在左、后排靠右”排列，因此盗贼位于弓手右侧且更靠近敌方。距离按距中点的排位计算：前排 1、后排 2，双方相加得到实际距离。
-- **F6 预览**：`HandCardInfo.tscn` 单独运行时加载示例卡并居中显示；`HandCard.tscn` 单独运行时显示原生手牌卡；`HandZone.tscn` 单独运行时铺满视口并放入 5 张手牌卡示例；`Map/MapScene.tscn` 单独运行时显示随机地图。
+- **F6 预览**：`HandCardInfo.tscn` 单独运行时加载示例卡并居中显示；`HandCard.tscn` 单独运行时显示原生手牌卡；`HandZone.tscn` 单独运行时铺满视口并放入 5 张手牌卡示例；`scenes/Map/MapScene.tscn` 单独运行时显示随机地图。

@@ -1,0 +1,263 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/Town/TownScene.gd" id="1_town"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/battle_bg_placeholder.png" id="2_bg"]
+
+[node name="TownScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_town")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+modulate = Color(0.42, 0.34, 0.28, 1)
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.045, 0.04, 0.68)
+mouse_filter = 2
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 70.0
+offset_top = 40.0
+offset_right = 520.0
+offset_bottom = 104.0
+theme_override_font_sizes/font_size = 46
+text = "城镇"
+
+[node name="SlotInfoLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 74.0
+offset_top = 108.0
+offset_right = 900.0
+offset_bottom = 144.0
+theme_override_font_sizes/font_size = 20
+text = "当前存档：无"
+
+[node name="NoticeLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 74.0
+offset_top = 152.0
+offset_right = 1400.0
+offset_bottom = 194.0
+theme_override_font_sizes/font_size = 22
+text = ""
+
+[node name="FacilityRow" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 70.0
+offset_top = 230.0
+offset_right = 1540.0
+offset_bottom = 400.0
+theme_override_constants/separation = 24
+
+[node name="InnButton" type="Button" parent="FacilityRow"]
+custom_minimum_size = Vector2(300, 150)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+text = "旅馆
+休整"
+
+[node name="TavernButton" type="Button" parent="FacilityRow"]
+custom_minimum_size = Vector2(300, 150)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+text = "酒馆
+招募"
+
+[node name="BlacksmithButton" type="Button" parent="FacilityRow"]
+custom_minimum_size = Vector2(300, 150)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+text = "铁匠铺
+锻造"
+
+[node name="FacilityPanel" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 70.0
+offset_top = 440.0
+offset_right = 1000.0
+offset_bottom = 690.0
+
+[node name="FacilityMargin" type="MarginContainer" parent="FacilityPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="FacilityInfoLabel" type="Label" parent="FacilityPanel/FacilityMargin"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "选择城镇设施查看说明。"
+autowrap_mode = 2
+
+[node name="TownActions" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 1020.0
+offset_top = 420.0
+offset_right = 1540.0
+offset_bottom = 745.0
+
+[node name="ActionsMargin" type="MarginContainer" parent="TownActions"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="ActionsVBox" type="VBoxContainer" parent="TownActions/ActionsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="InnPanel" type="VBoxContainer" parent="TownActions/ActionsMargin/ActionsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InnStatusLabel" type="Label" parent="TownActions/ActionsMargin/ActionsVBox/InnPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "旅馆"
+autowrap_mode = 2
+
+[node name="RestButton" type="Button" parent="TownActions/ActionsMargin/ActionsVBox/InnPanel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "休整"
+
+[node name="UpgradeInnButton" type="Button" parent="TownActions/ActionsMargin/ActionsVBox/InnPanel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "升级旅馆"
+
+[node name="TavernPanel" type="VBoxContainer" parent="TownActions/ActionsMargin/ActionsVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TavernHintLabel" type="Label" parent="TownActions/ActionsMargin/ActionsVBox/TavernPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "选择出战队伍（1–4 人）："
+autowrap_mode = 2
+
+[node name="PartyButtons" type="HBoxContainer" parent="TownActions/ActionsMargin/ActionsVBox/TavernPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RogueButton" type="Button" parent="TownActions/ActionsMargin/ActionsVBox/TavernPanel/PartyButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+theme_override_font_sizes/font_size = 18
+text = "盗贼"
+
+[node name="ArcherButton" type="Button" parent="TownActions/ActionsMargin/ActionsVBox/TavernPanel/PartyButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+theme_override_font_sizes/font_size = 18
+text = "弓手"
+
+[node name="RecruitLabel" type="Label" parent="TownActions/ActionsMargin/ActionsVBox/TavernPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "招募"
+autowrap_mode = 2
+
+[node name="BlacksmithPanel" type="VBoxContainer" parent="TownActions/ActionsMargin/ActionsVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MaterialFilter" type="OptionButton" parent="TownActions/ActionsMargin/ActionsVBox/BlacksmithPanel"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+
+[node name="MaterialLabel" type="Label" parent="TownActions/ActionsMargin/ActionsVBox/BlacksmithPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "材料背包"
+autowrap_mode = 2
+
+[node name="RecipeLabel" type="Label" parent="TownActions/ActionsMargin/ActionsVBox/BlacksmithPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "配方"
+autowrap_mode = 2
+
+[node name="CraftButton" type="Button" parent="TownActions/ActionsMargin/ActionsVBox/BlacksmithPanel"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "锻造"
+
+[node name="EquipHeroOption" type="OptionButton" parent="TownActions/ActionsMargin/ActionsVBox/BlacksmithPanel"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+
+[node name="EquipButton" type="Button" parent="TownActions/ActionsMargin/ActionsVBox/BlacksmithPanel"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "装备"
+
+[node name="EquipmentLabel" type="Label" parent="TownActions/ActionsMargin/ActionsVBox/BlacksmithPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "装备栏"
+autowrap_mode = 2
+
+[node name="ActionStatusLabel" type="Label" parent="TownActions/ActionsMargin/ActionsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = ""
+autowrap_mode = 2
+
+[node name="DepartButton" type="Button" parent="."]
+custom_minimum_size = Vector2(320, 64)
+layout_mode = 0
+offset_left = 70.0
+offset_top = 760.0
+offset_right = 390.0
+offset_bottom = 824.0
+theme_override_font_sizes/font_size = 28
+text = "出发 · 前往地图"
+
+[node name="TitleButton" type="Button" parent="."]
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 0
+offset_left = 420.0
+offset_top = 760.0
+offset_right = 640.0
+offset_bottom = 824.0
+theme_override_font_sizes/font_size = 24
+text = "返回标题"

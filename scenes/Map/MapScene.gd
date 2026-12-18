@@ -3,8 +3,8 @@ extends Control
 
 signal node_selected(node: Dictionary)
 
-const MapDataScript := preload("res://Map/MapData.gd")
-const MapGeneratorScript := preload("res://Map/MapGenerator.gd")
+const MapDataScript := preload("res://scenes/Map/MapData.gd")
+const MapGeneratorScript := preload("res://scenes/Map/MapGenerator.gd")
 
 const TYPE_GLYPHS := {
 	"battle": "战",
@@ -32,19 +32,67 @@ const TYPE_COLORS := {
 var map_data = null
 var current_node_id: int = -1
 var path: Array[int] = []
+var completed_nodes: Array[int] = []
 
 var _edge_layer: Control
 var _node_layer: Control
 var _edge_lines: Dictionary = {}
 var _node_buttons: Dictionary = {}
+var _managed: bool = false
 
 func _ready() -> void:
 	_build_layers()
 	var regenerate := get_node_or_null("Regenerate") as Button
 	if regenerate != null:
 		regenerate.pressed.connect(func(): generate_map(0))
+	var retreat_button := get_node_or_null("RetreatButton") as Button
+	if retreat_button != null:
+		retreat_button.pressed.connect(_on_retreat_pressed)
 	resized.connect(_on_resized)
-	generate_map(seed_value)
+	_managed = SaveManager.active_slot >= 1
+	if regenerate != null:
+		regenerate.visible = not _managed
+	if retreat_button != null:
+		retreat_button.visible = _managed
+	if _managed:
+		_restore_from_save()
+	else:
+		generate_map(seed_value)
+
+func _restore_from_save() -> void:
+	var state: Dictionary = SaveManager.get_run_state()
+	var saved_seed := int(state.get("seed", 0))
+	if saved_seed <= 0:
+		generate_map(0)
+		return
+	seed_value = saved_seed
+	floors = int(state.get("floors", floors))
+	map_data = MapGeneratorScript.generate(seed_value, floors)
+	current_node_id = int(state.get("current_node_id", -1))
+	path.clear()
+	for node_id in state.get("path", []):
+		path.append(int(node_id))
+	completed_nodes.clear()
+	for node_id in state.get("completed_nodes", []):
+		completed_nodes.append(int(node_id))
+	_update_content_size()
+	_rebuild_view()
+	_update_interaction()
+	_update_info()
+	_save_progress("")
+
+func _on_retreat_pressed() -> void:
+	if not _managed:
+		return
+	RunManager.retreat_to_town()
+
+func _save_progress(pending_node_type: String = "") -> void:
+	if not _managed or map_data == null:
+		return
+	var current_floor := -1
+	if current_node_id >= 0:
+		current_floor = int(map_data.get_node(current_node_id).get("floor", -1))
+	SaveManager.save_map_progress(seed_value, floors, current_node_id, current_floor, path, pending_node_type)
 
 func _build_layers() -> void:
 	var content := _map_content()
@@ -79,12 +127,19 @@ func _update_content_size() -> void:
 
 func generate_map(new_seed: int = 0) -> void:
 	seed_value = new_seed
+	if seed_value == 0:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		seed_value = rng.randi_range(1, 2000000000)
 	map_data = MapGeneratorScript.generate(seed_value, floors)
 	current_node_id = -1
 	path.clear()
+	completed_nodes.clear()
 	_update_content_size()
 	_rebuild_view()
 	_update_info()
+	if _managed:
+		_save_progress()
 
 func reachable_ids() -> Array[int]:
 	if map_data == null:
@@ -106,7 +161,19 @@ func select_node(node_id: int) -> bool:
 		path.append(node_id)
 	_update_interaction()
 	_update_info()
-	node_selected.emit(map_data.get_node(node_id))
+	var selected_node: Dictionary = map_data.get_node(node_id)
+	var node_type := str(selected_node.get("type", ""))
+	if _managed:
+		node_selected.emit(selected_node)
+		if node_type in ["battle", "elite", "boss"]:
+			RunManager.enter_map_battle(node_type, node_id, int(selected_node.get("floor", 0)), path.duplicate(), completed_nodes.duplicate())
+		else:
+			if not completed_nodes.has(node_id):
+				completed_nodes.append(node_id)
+			SaveManager.commit_node_progress(node_id, int(selected_node.get("floor", 0)), path, completed_nodes)
+			_update_info()
+		return true
+	node_selected.emit(selected_node)
 	return true
 
 func _rebuild_view() -> void:
@@ -198,7 +265,10 @@ func _update_info() -> void:
 		return
 	var node_count: int = map_data.nodes.size()
 	var path_text := "起点" if path.is_empty() else " → ".join(_path_labels())
-	info.text = "节点 %d  层数 %d  当前路径：%s" % [node_count, map_data.floors, path_text]
+	var extra := ""
+	if _managed:
+		extra = "  金币 %d  已完成 %d" % [SaveManager.get_run_gold(), completed_nodes.size()]
+	info.text = "节点 %d  层数 %d  当前路径：%s%s" % [node_count, map_data.floors, path_text, extra]
 
 func _path_labels() -> Array[String]:
 	var labels: Array[String] = []

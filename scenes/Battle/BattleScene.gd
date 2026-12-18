@@ -58,7 +58,12 @@ var _drag_press_position: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	_build_layout()
-	_start_battle(_to_array(hero_ids), _to_array(enemy_ids))
+	if _is_managed_battle():
+		var context: Dictionary = RunManager.battle_context
+		var managed_enemies := _managed_enemy_ids(context)
+		_start_battle(_to_array(hero_ids), managed_enemies, SaveManager.get_party_states())
+	else:
+		_start_battle(_to_array(hero_ids), _to_array(enemy_ids))
 
 func _build_layout() -> void:
 	var bg := get_node_or_null("Background") as TextureRect
@@ -74,14 +79,17 @@ func _build_layout() -> void:
 	_enemies_input = get_node_or_null("TopLayer/TopMargin/TopBar/EnemyIdsInput") as LineEdit
 	if _heroes_input != null:
 		_heroes_input.text = ", ".join(hero_ids)
+		_heroes_input.editable = not _is_managed_battle()
 	if _enemies_input != null:
 		_enemies_input.text = ", ".join(enemy_ids)
+		_enemies_input.editable = not _is_managed_battle()
 
 	_end_turn_button = get_node_or_null("TopRightLayer/EndTurnButton") as Button
 	if _end_turn_button != null:
 		_end_turn_button.pressed.connect(_on_end_turn)
 	var reload_button := get_node_or_null("TopRightLayer/TopRightButtons/ReloadButton") as Button
 	if reload_button != null:
+		reload_button.visible = not _is_managed_battle()
 		reload_button.pressed.connect(_on_restart_pressed)
 	var setting_button := get_node_or_null("TopRightLayer/TopRightButtons/SettingsButton") as Button
 	if setting_button != null:
@@ -241,7 +249,7 @@ func _clear_children(node: Node) -> void:
 		node.remove_child(child)
 		child.free()
 
-func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[String]) -> void:
+func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[String], party_states: Array = []) -> void:
 	_cancel_card_drag()
 	_finished = false
 	party.clear()
@@ -261,27 +269,30 @@ func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[Strin
 	_clear_children(_hand_box)
 	_log.clear()
 
-	for id in hero_ids_to_use:
-		var data := Database.heroes.get(id) as HeroData
-		if data == null:
-			_log_line("未知角色: " + id)
-			continue
-		var hero: Hero
-		if data is RogueData:
-			hero = Rogue.new(data)
-		elif data is ArcherData:
-			hero = Archer.new(data)
-		else:
-			hero = Hero.new(data)
-		for card_id in data.cards:
-			var card := Database.get_card(card_id)
-			if card != null:
-				hero.add_card(card)
-				hero.skill_points[card_id] = MetaState.get_skill_points(data.id, card_id)
-		party.append(hero)
-		_connect_hero(hero)
-		hero.row = "后排" if data.preferred_slot == "后排" else "前排"
-		_make_hero_panel(hero)
+	if not party_states.is_empty():
+		for state in party_states:
+			if state is Dictionary:
+				var restored_hero := _hero_from_state(state)
+				if restored_hero != null:
+					party.append(restored_hero)
+					_connect_hero(restored_hero)
+					_make_hero_panel(restored_hero)
+	if party.is_empty():
+		for id in hero_ids_to_use:
+			var data := Database.heroes.get(id) as HeroData
+			if data == null:
+				_log_line("未知角色: " + id)
+				continue
+			var hero := _create_hero(data)
+			for card_id in data.cards:
+				var card := Database.get_card(card_id)
+				if card != null:
+					hero.add_card(card)
+					hero.skill_points[card_id] = MetaState.get_skill_points(data.id, card_id)
+			party.append(hero)
+			_connect_hero(hero)
+			hero.row = "后排" if data.preferred_slot == "后排" else "前排"
+			_make_hero_panel(hero)
 
 	for id in enemy_ids_to_use:
 		var data := Database.enemies.get(id) as EnemyData
@@ -298,6 +309,58 @@ func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[Strin
 	_start_turn()
 	_end_turn_button.disabled = false
 	_refresh_all()
+
+func _create_hero(data: HeroData) -> Hero:
+	if data is RogueData:
+		return Rogue.new(data)
+	if data is ArcherData:
+		return Archer.new(data)
+	return Hero.new(data)
+
+func _hero_from_state(state: Dictionary) -> Hero:
+	var data := Database.heroes.get(str(state.get("id", ""))) as HeroData
+	if data == null:
+		return null
+	var hero := _create_hero(data)
+	hero.hp = clampi(int(state.get("hp", data.max_hp)), 0, data.max_hp)
+	hero.ap = clampi(int(state.get("ap", 0)), 0, hero.ap_cap)
+	hero.stress = clampi(int(state.get("stress", 0)), 0, hero.stress_cap)
+	var saved_row := str(state.get("row", ""))
+	if saved_row == "前排" or saved_row == "后排":
+		hero.row = saved_row
+	else:
+		hero.row = "后排" if data.preferred_slot == "后排" else "前排"
+	if hero is Rogue:
+		(hero as Rogue).gold = int(state.get("gold", 0))
+	var saved_cards: Array = state.get("cards", [])
+	if saved_cards.is_empty():
+		for card_id in data.cards:
+			var card := Database.get_card(card_id)
+			if card != null:
+				hero.add_card(card)
+				hero.skill_points[card_id] = MetaState.get_skill_points(data.id, card_id)
+	else:
+		for raw_card_id in saved_cards:
+			var card_id := str(raw_card_id)
+			var card := Database.get_card(card_id)
+			if card != null:
+				hero.add_card(card)
+				hero.skill_points[card_id] = MetaState.get_skill_points(data.id, card_id)
+	return hero
+
+func _managed_enemy_ids(context: Dictionary) -> Array[String]:
+	var node_type := str(context.get("node_type", "battle"))
+	var node_floor := int(context.get("node_floor", 0))
+	var ids: Array[String] = []
+	if node_type == "boss":
+		ids = ["stone_golem", "skeleton"]
+	elif node_type == "elite":
+		ids = ["stone_golem"]
+	elif node_floor >= 3:
+		ids = ["skeleton", "stone_golem"]
+	else:
+		ids = ["skeleton"]
+	return ids
 
 func _connect_hero(hero: Hero) -> void:
 	hero.hp_changed.connect(func(_c, _m): _refresh_all())
@@ -698,14 +761,26 @@ func _check_battle_end() -> bool:
 		_end_turn_button.disabled = true
 		_log_line("战斗胜利！")
 		_rebuild_hand()
+		if _is_managed_battle():
+			call_deferred("_finish_managed_battle", true)
 		return true
 	if _all_heroes_down():
 		_finished = true
 		_end_turn_button.disabled = true
 		_log_line("战斗失败：全员倒下")
 		_rebuild_hand()
+		if _is_managed_battle():
+			call_deferred("_finish_managed_battle", false)
 		return true
 	return false
+
+func _is_managed_battle() -> bool:
+	return SaveManager.active_slot >= 1 and RunManager.phase == RunManager.Phase.BATTLE
+
+func _finish_managed_battle(victory: bool) -> void:
+	if not _is_managed_battle():
+		return
+	RunManager.finish_battle(victory, SaveManager.serialize_party(party), SaveManager.get_run_gold())
 
 func _all_enemies_down() -> bool:
 	for enemy in enemies:

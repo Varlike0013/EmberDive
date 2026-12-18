@@ -1,0 +1,93 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/Reward/RewardScene.gd" id="1_reward"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/battle_bg_placeholder.png" id="2_bg"]
+
+[node name="RewardScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_reward")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+modulate = Color(0.38, 0.32, 0.32, 1)
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.035, 0.04, 0.65)
+mouse_filter = 2
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 100.0
+offset_right = 900.0
+offset_bottom = 170.0
+theme_override_font_sizes/font_size = 48
+text = "战斗胜利"
+
+[node name="InfoLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 124.0
+offset_top = 180.0
+offset_right = 1400.0
+offset_bottom = 230.0
+theme_override_font_sizes/font_size = 24
+text = "选择一张卡牌作为奖励，或跳过。"
+
+[node name="CardRow" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 110.0
+offset_top = 280.0
+offset_right = 1490.0
+offset_bottom = 680.0
+theme_override_constants/separation = 24
+
+[node name="CardButton1" type="Button" parent="CardRow"]
+custom_minimum_size = Vector2(0, 360)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "卡牌 1"
+
+[node name="CardButton2" type="Button" parent="CardRow"]
+custom_minimum_size = Vector2(0, 360)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "卡牌 2"
+
+[node name="CardButton3" type="Button" parent="CardRow"]
+custom_minimum_size = Vector2(0, 360)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "卡牌 3"
+
+[node name="SkipButton" type="Button" parent="."]
+custom_minimum_size = Vector2(260, 56)
+layout_mode = 0
+offset_left = 670.0
+offset_top = 740.0
+offset_right = 930.0
+offset_bottom = 796.0
+theme_override_font_sizes/font_size = 24
+text = "跳过卡牌奖励"

@@ -8,6 +8,10 @@ var deepest_depth: int = 1
 var inn_level: int = 1
 var hero_levels: Dictionary = {"rogue": 1, "archer": 1}
 var hero_stress: Dictionary = {"rogue": 0, "archer": 0}
+var hero_hp: Dictionary = {"rogue": 52, "archer": 45}
+var town_party: Array[String] = ["rogue", "archer"]
+var unlocked_heroes: Array[String] = ["rogue", "archer"]
+var hero_equipment: Dictionary = {"rogue": [], "archer": []}
 var skill_points: Dictionary = {}
 
 func get_skill_points(hero_id: String, card_id: String) -> int:

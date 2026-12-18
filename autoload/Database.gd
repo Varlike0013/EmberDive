@@ -3,6 +3,7 @@ extends Node
 var heroes: Dictionary = {}
 var cards: Dictionary = {}
 var enemies: Dictionary = {}
+var equipment: Dictionary = {}
 
 func _ready() -> void:
 	_register_hero("rogue", "res://data/heroes/rogue.tres")
@@ -17,6 +18,7 @@ func _ready() -> void:
 	_register_card("mark", "res://data/cards/mark.tres")
 	_register_enemy("skeleton", "res://data/enemies/skeleton.tres")
 	_register_enemy("stone_golem", "res://data/enemies/stone_golem.tres")
+	_register_equipment("rusty_dagger", "res://data/equipment/rusty_dagger.tres")
 
 func _register_hero(id: String, path: String) -> void:
 	var resource_data := load(path) as HeroData
@@ -39,5 +41,15 @@ func _register_enemy(id: String, path: String) -> void:
 		return
 	enemies[id] = resource_data
 
+func _register_equipment(id: String, path: String) -> void:
+	var resource_data := load(path) as EquipmentData
+	if resource_data == null:
+		push_error("[Database] 无法加载装备资源: " + path)
+		return
+	equipment[id] = resource_data
+
 func get_card(id: String) -> CardData:
 	return cards.get(id) as CardData
+
+func get_equipment(id: String) -> EquipmentData:
+	return equipment.get(id) as EquipmentData

@@ -140,10 +140,6 @@ func _apply_style(border_color: Color) -> void:
 	style.border_color = border_color
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(4)
-	style.content_margin_left = 4
-	style.content_margin_right = 4
-	style.content_margin_top = 4
-	style.content_margin_bottom = 4
 	var card_panel := get_node_or_null("CardPanel") as PanelContainer
 	if card_panel != null:
 		card_panel.add_theme_stylebox_override("panel", style)

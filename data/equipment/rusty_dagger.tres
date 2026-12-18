@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/equipment/EquipmentData.gd" id="1_equipment"]
+
+[resource]
+script = ExtResource("1_equipment")
+id = "rusty_dagger"
+name = "铁锈匕首"
+slot_type = "武器"
+description = "基础武器：物理强度 +1（装备加成将在 P6 接入战斗）。"
+cost_gold = 10
+cost_materials = {
+"铁锈": 2,
+"兽骨": 1
+}
+physical_power_bonus = 1
+resonance_hero_id = "rogue"
+resonance_description = "盗贼共鸣：预留效果，P6 接入。"
