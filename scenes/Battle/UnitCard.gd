@@ -164,5 +164,7 @@ func _portrait_path(id: String) -> String:
 			return "res://assets/art/portraits/enemy_skeleton_placeholder.png"
 		"stone_golem":
 			return "res://assets/art/portraits/enemy_stone_golem_placeholder.png"
+		"ember_warden":
+			return "res://assets/art/portraits/enemy_stone_golem_placeholder.png"
 		_:
 			return "res://assets/art/portraits/portrait_placeholder.png"

@@ -30,9 +30,14 @@ var _hero_panels: Dictionary = {}
 var _enemy_panels: Dictionary = {}
 var _intent_index: Dictionary = {}
 var _hero_bonus_armor: Dictionary = {}
+var _hero_dodge_next: Dictionary = {}
 var _marks: Dictionary = {}
+var _mark_bonus: Dictionary = {}
+var _bleed: Dictionary = {}
 var _turn_controller: TurnController = TurnController.new()
 var _finished: bool = false
+var _enemy_scale: float = 1.0
+var _result_overlay: Control = null
 
 var _turn_label: Label
 var _heroes_input: LineEdit
@@ -61,8 +66,10 @@ func _ready() -> void:
 	if _is_managed_battle():
 		var context: Dictionary = RunManager.battle_context
 		var managed_enemies := _managed_enemy_ids(context)
-		_start_battle(_to_array(hero_ids), managed_enemies, SaveManager.get_party_states())
+		_enemy_scale = _enemy_scale_for_context(context)
+		_start_battle(_to_array(hero_ids), managed_enemies, SaveManager.get_party_states(), _enemy_scale)
 	else:
+		_enemy_scale = 1.0
 		_start_battle(_to_array(hero_ids), _to_array(enemy_ids))
 
 func _build_layout() -> void:
@@ -249,9 +256,13 @@ func _clear_children(node: Node) -> void:
 		node.remove_child(child)
 		child.free()
 
-func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[String], party_states: Array = []) -> void:
+func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[String], party_states: Array = [], enemy_scale: float = 1.0) -> void:
 	_cancel_card_drag()
 	_finished = false
+	if _result_overlay != null and is_instance_valid(_result_overlay):
+		_result_overlay.free()
+	_result_overlay = null
+	_enemy_scale = enemy_scale
 	party.clear()
 	enemies.clear()
 	hand.clear()
@@ -264,7 +275,10 @@ func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[Strin
 		panel_dict.clear()
 	_intent_index.clear()
 	_hero_bonus_armor.clear()
+	_hero_dodge_next.clear()
 	_marks.clear()
+	_mark_bonus.clear()
+	_bleed.clear()
 	_turn_controller = TurnController.new()
 	_clear_children(_hand_box)
 	_log.clear()
@@ -284,7 +298,7 @@ func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[Strin
 				_log_line("未知角色: " + id)
 				continue
 			var hero := _create_hero(data)
-			for card_id in data.cards:
+			for card_id in _default_cards_for_hero(data):
 				var card := Database.get_card(card_id)
 				if card != null:
 					hero.add_card(card)
@@ -295,10 +309,11 @@ func _start_battle(hero_ids_to_use: Array[String], enemy_ids_to_use: Array[Strin
 			_make_hero_panel(hero)
 
 	for id in enemy_ids_to_use:
-		var data := Database.enemies.get(id) as EnemyData
-		if data == null:
+		var base_data := Database.enemies.get(id) as EnemyData
+		if base_data == null:
 			_log_line("未知敌人: " + id)
 			continue
+		var data := _scaled_enemy_data(base_data, _enemy_scale)
 		var enemy := Enemy.new(data)
 		enemies.append(enemy)
 		enemy.row = "后排" if data.preferred_slot == "后排" else "前排"
@@ -331,10 +346,10 @@ func _hero_from_state(state: Dictionary) -> Hero:
 	else:
 		hero.row = "后排" if data.preferred_slot == "后排" else "前排"
 	if hero is Rogue:
-		(hero as Rogue).gold = int(state.get("gold", 0))
+		(hero as Rogue).gold = 0
 	var saved_cards: Array = state.get("cards", [])
 	if saved_cards.is_empty():
-		for card_id in data.cards:
+		for card_id in _default_cards_for_hero(data):
 			var card := Database.get_card(card_id)
 			if card != null:
 				hero.add_card(card)
@@ -348,19 +363,56 @@ func _hero_from_state(state: Dictionary) -> Hero:
 				hero.skill_points[card_id] = MetaState.get_skill_points(data.id, card_id)
 	return hero
 
+func _default_cards_for_hero(data: HeroData) -> Array[String]:
+	var loadout := MetaState.get_loadout(data.id)
+	if loadout.is_empty():
+		for card_id in data.cards:
+			if MetaState.is_card_unlocked(data.id, str(card_id)):
+				loadout.append(str(card_id))
+	return loadout
+
 func _managed_enemy_ids(context: Dictionary) -> Array[String]:
 	var node_type := str(context.get("node_type", "battle"))
 	var node_floor := int(context.get("node_floor", 0))
 	var ids: Array[String] = []
 	if node_type == "boss":
-		ids = ["stone_golem", "skeleton"]
+		ids = ["ember_warden"]
 	elif node_type == "elite":
 		ids = ["stone_golem"]
-	elif node_floor >= 3:
-		ids = ["skeleton", "stone_golem"]
+	elif node_floor >= 6:
+		ids = ["skeleton", "skeleton"]
 	else:
 		ids = ["skeleton"]
 	return ids
+
+func _enemy_scale_for_context(context: Dictionary) -> float:
+	var node_type := str(context.get("node_type", "battle"))
+	var node_floor := maxi(0, int(context.get("node_floor", 0)))
+	var base := 1.0 + float(node_floor) * 0.04
+	match node_type:
+		"elite":
+			base += 0.15
+		"boss":
+			base += 0.3
+	return base
+
+func _scaled_enemy_data(base_data: EnemyData, scale: float) -> EnemyData:
+	if base_data == null or is_equal_approx(scale, 1.0):
+		return base_data
+	var scaled := base_data.duplicate(true) as EnemyData
+	scaled.max_hp = maxi(1, int(round(float(base_data.max_hp) * scale)))
+	scaled.physical_power = int(round(float(base_data.physical_power) * scale))
+	scaled.armor = int(round(float(base_data.armor) * scale))
+	scaled.resistance = int(round(float(base_data.resistance) * scale))
+	var intents: Array[Dictionary] = []
+	for raw_intent in base_data.intent:
+		var intent: Dictionary = (raw_intent as Dictionary).duplicate(true)
+		for key in ["value", "physical", "arcane", "heal"]:
+			if intent.has(key):
+				intent[key] = int(round(float(intent[key]) * scale))
+		intents.append(intent)
+	scaled.intent = intents
+	return scaled
 
 func _connect_hero(hero: Hero) -> void:
 	hero.hp_changed.connect(func(_c, _m): _refresh_all())
@@ -575,16 +627,35 @@ func _target_under_mouse(mouse: Vector2):
 			return hero
 	return null
 
+func _position_allows_card(hero: Hero, card: CardData) -> bool:
+	if hero == null or card == null:
+		return false
+	match card.position:
+		"前排":
+			return hero.row == "前排"
+		"后排":
+			return hero.row == "后排"
+		"1号位":
+			return hero.slot == 1
+	return true
+
 func _is_valid_target(card: CardData, target) -> bool:
 	if card == null or target == null:
 		return false
 	if target is Enemy:
+		if (target as Enemy).hp <= 0:
+			return false
+		var owner_hero := _find_owner(card)
+		if owner_hero == null or not _position_allows_card(owner_hero, card):
+			return false
 		if not (card.target == "单体敌人" or card.target == "全体敌人" or card.target == "无"):
 			return false
 		if card.range < 0:
 			return true
-		return _distance_between(_find_owner(card), target) <= card.range
+		return _distance_between(owner_hero, target) <= card.range
 	if target is Hero:
+		if (target as Hero).hp <= 0:
+			return false
 		if card.target == "自身":
 			return (target as Hero).data.id == card.owner_hero_id
 		return card.target == "队友"
@@ -623,14 +694,28 @@ func _play_card(card: CardData, target) -> bool:
 	if hero == null:
 		_log_line("手牌没有所属角色: " + card.name)
 		return false
+	if hero.hp <= 0:
+		_log_line("角色已倒下，无法打出「%s」" % card.name)
+		return false
+	if not _position_allows_card(hero, card):
+		_log_line("位置不符：%s 需要「%s」站位" % [card.name, card.position])
+		return false
 	if not hero.can_play_card(card):
-		_log_line("无法打出「%s」：行动点或箭矢不足" % card.name)
+		_log_line("无法打出「%s」：行动点不足" % card.name)
 		return false
 	if target == null:
 		if card.target == "自身" or card.target == "队友":
 			target = hero
+		elif card.target == "无":
+			target = null
 		else:
 			target = _first_living_enemy()
+	if card.target == "单体敌人" or card.target == "全体敌人":
+		if not (target is Enemy) or (target as Enemy).hp <= 0:
+			target = _first_living_enemy()
+		if target == null:
+			_log_line("没有有效目标：%s" % card.name)
+			return false
 	if target is Enemy and card.range >= 0:
 		var distance := _distance_between(hero, target)
 		if distance > card.range:
@@ -651,26 +736,33 @@ func _find_owner(card: CardData) -> Hero:
 			return hero
 	return null
 
+func _mark_bonus_for(enemy: Enemy) -> int:
+	var layers := int(_marks.get(enemy, 0))
+	if layers <= 0:
+		return 0
+	return layers * int(_mark_bonus.get(enemy, 5))
+
+func _party_battle_gold() -> int:
+	var total := 0
+	for hero in party:
+		if hero is Rogue:
+			total += maxi(0, int((hero as Rogue).gold))
+	return total
+
+func _gain_battle_gold(hero: Hero, amount: int) -> void:
+	if amount <= 0:
+		return
+	if hero is Rogue:
+		(hero as Rogue).gold += amount
+
 func _resolve_card(hero: Hero, card: CardData, target) -> void:
+	var points := hero.get_skill_points(card.id)
 	var target_enemy := target as Enemy
-	if target_enemy == null:
-		target_enemy = _first_living_enemy()
-	var ctx := {
-		"attacker": hero,
-		"card": card,
-		"target": target_enemy,
-		"points": hero.get_skill_points(card.id),
-		"equip_bonus": 0,
-		"artifact_bonus": 0,
-	}
-	if target_enemy != null:
-		ctx["artifact_bonus"] = 3 * int(_marks.get(target_enemy, 0))
-		if card.effect_id == "backstab" and target_enemy.hp * 2 < target_enemy.data.max_hp:
-			ctx["equip_bonus"] = 10
-	if card.effect_id == "pierce":
-		ctx["ignore_armor"] = true
+	if card.effect_id in ["backstab", "long_shot", "volley", "pierce", "poison_blade"]:
+		if target_enemy == null or target_enemy.hp <= 0:
+			target_enemy = _first_living_enemy()
 	match card.effect_id:
-		"backstab", "long_shot", "volley", "pierce", "poison_blade":
+		"backstab", "long_shot", "volley", "pierce":
 			var victims: Array[Enemy] = []
 			if card.target == "全体敌人":
 				for enemy in enemies:
@@ -681,40 +773,116 @@ func _resolve_card(hero: Hero, card: CardData, target) -> void:
 			var total := 0
 			var is_arrow := card.tags.has("箭矢")
 			for victim in victims:
-				ctx["target"] = victim
-				ctx["artifact_bonus"] = 3 * int(_marks.get(victim, 0))
-				ctx["equip_bonus"] = 10 if card.effect_id == "backstab" and victim.hp * 2 < victim.data.max_hp else 0
-				ctx["damage_mult"] = (hero as Archer).get_arrow_damage_mult(victim.arrow_stacks) if is_arrow and hero is Archer else 1.0
-				var dealt := EffectSystem.apply(card.effect_id, ctx)
+				var mark_bonus := _mark_bonus_for(victim)
+				var condition_bonus := 10 if card.effect_id == "backstab" and victim.hp * 2 < victim.data.max_hp else 0
+				var damage_mult := (hero as Archer).get_arrow_damage_mult(victim.arrow_stacks) if is_arrow and hero is Archer else 1.0
+				var dealt := 0
+				if card.effect_id == "volley":
+					var segment_count := card.damage.size() + points
+					var first_segment: Dictionary = card.damage[0] if not card.damage.is_empty() else {"type": "物理", "value": card.value}
+					var segment_type := str(first_segment.get("type", "物理"))
+					var segment_value := int(first_segment.get("value", card.value))
+					for _segment_index in range(segment_count):
+						dealt += EffectSystem.resolve_single_segment(hero, segment_type, segment_value, victim, mark_bonus + condition_bonus, damage_mult, false)
+				else:
+					dealt = EffectSystem.resolve_damage(hero, card, victim, points, condition_bonus, mark_bonus, damage_mult, card.effect_id == "pierce")
 				total += dealt
 				if is_arrow:
 					victim.arrow_stacks = 1
 				if hero is Rogue:
 					(hero as Rogue).on_attack_hit(victim, dealt)
-			_log_line("%s 打出「%s」→ 造成 %d 伤害" % [hero.data.name, card.name, total])
+			if victims.is_empty():
+				_log_line("%s 的「%s」没有有效目标" % [hero.data.name, card.name])
+			else:
+				_log_line("%s 打出「%s」→ 造成 %d 伤害" % [hero.data.name, card.name, total])
+		"poison_blade":
+			if target_enemy != null:
+				var stacks := int(card.value) + points * card.mastery_per_point
+				var bleed_state: Dictionary = _bleed.get(target_enemy, {})
+				var current_stacks := int(bleed_state.get("stacks", 0))
+				_bleed[target_enemy] = {"stacks": current_stacks + stacks, "turns": 2}
+				_log_line("%s 使用「毒刃」：%s 获得 %d 层流血" % [hero.data.name, target_enemy.data.name, current_stacks + stacks])
+			else:
+				_log_line("毒刃没有有效目标")
 		"dodge":
-			_hero_bonus_armor[hero] = int(_hero_bonus_armor.get(hero, 0)) + card.value
-			_log_line("%s 使用「闪避」，临时护甲 +%d" % [hero.data.name, card.value])
+			var armor_gain := int(card.value) + points * card.mastery_per_point + int(hero.data.armor)
+			_hero_bonus_armor[hero] = int(_hero_bonus_armor.get(hero, 0)) + armor_gain
+			_hero_dodge_next[hero] = true
+			_log_line("%s 使用「闪避」：护甲 +%d，下次受击完全闪避" % [hero.data.name, armor_gain])
 		"pickpocket":
-			MetaState.money += card.value
+			var gain := int(card.value) + points * card.mastery_per_point
+			_gain_battle_gold(hero, gain)
 			if hand.size() < 10:
 				var extra := hero.draw_card()
 				if extra != null:
 					hand.append(extra)
-			_log_line("%s 使用「扒窃」，获得 %d 金钱并抽 1 张牌" % [hero.data.name, card.value])
+			_log_line("%s 使用「扒窃」，获得 %d 金钱并抽 1 张牌" % [hero.data.name, gain])
 		"mark":
 			if target_enemy != null:
 				_marks[target_enemy] = int(_marks.get(target_enemy, 0)) + 1
-				_log_line("%s 标记了 %s（每层受到伤害 +3）" % [hero.data.name, target_enemy.data.name])
+				_mark_bonus[target_enemy] = int(card.value) + points * card.mastery_per_point
+				_log_line("%s 标记了 %s（每层受到伤害 +%d）" % [hero.data.name, target_enemy.data.name, int(_mark_bonus[target_enemy])])
 			else:
 				_log_line("标记没有有效目标")
 		_:
 			_log_line("效果待实现: " + card.effect_id)
 
+func _tick_bleed() -> bool:
+	for enemy in enemies:
+		if enemy.hp <= 0:
+			continue
+		var state: Dictionary = _bleed.get(enemy, {})
+		if state.is_empty():
+			continue
+		var stacks := int(state.get("stacks", 0))
+		if stacks <= 0:
+			continue
+		enemy.take_damage(stacks)
+		_log_line("%s 受到 %d 点流血真实伤害" % [enemy.data.name, stacks])
+		var turns := int(state.get("turns", 0)) - 1
+		if turns <= 0:
+			_bleed.erase(enemy)
+		else:
+			state["turns"] = turns
+			_bleed[enemy] = state
+	_refresh_formation()
+	_refresh_all()
+	return _check_battle_end()
+
+func _target_fully_dodges(target: Hero) -> bool:
+	if target == null:
+		return false
+	if bool(_hero_dodge_next.get(target, false)):
+		_hero_dodge_next[target] = false
+		_log_line("%s 完全闪避了本次受击" % target.data.name)
+		return true
+	return false
+
+func _apply_enemy_knockback(_enemy: Enemy) -> void:
+	var front_hero: Hero = null
+	var back_hero: Hero = null
+	for hero in party:
+		if hero.hp <= 0:
+			continue
+		if hero.row == "前排" and front_hero == null:
+			front_hero = hero
+		elif hero.row == "后排" and back_hero == null:
+			back_hero = hero
+	if front_hero != null and back_hero != null:
+		front_hero.row = "后排"
+		back_hero.row = "前排"
+		_log_line("击退：%s 与 %s 交换站位" % [front_hero.data.name, back_hero.data.name])
+	elif front_hero != null or back_hero != null:
+		var only_hero := front_hero if front_hero != null else back_hero
+		only_hero.row = "后排" if only_hero.row == "前排" else "前排"
+		_log_line("击退：%s 被推离原位" % only_hero.data.name)
+
 func _on_end_turn() -> void:
 	if _finished:
 		return
 	_end_turn_button.disabled = true
+	if _tick_bleed():
+		return
 	for enemy in enemies:
 		if enemy.hp <= 0:
 			continue
@@ -728,17 +896,25 @@ func _on_end_turn() -> void:
 			"攻击":
 				var target := _first_living_hero()
 				if target != null:
-					var armor := target.data.armor + int(_hero_bonus_armor.get(target, 0))
-					var dmg := maxi(0, int(intent.get("value", 0)) - armor)
-					target.take_damage(dmg)
-					_log_line("%s → %s：造成 %d 点物理伤害" % [enemy.data.name, target.data.name, dmg])
-			"格挡":
+					if not _target_fully_dodges(target):
+						var armor := target.data.armor + int(_hero_bonus_armor.get(target, 0))
+						var dmg := maxi(0, int(intent.get("value", 0)) - armor)
+						target.take_damage(dmg)
+						_log_line("%s → %s：造成 %d 点物理伤害" % [enemy.data.name, target.data.name, dmg])
+			"格挡", "护甲", "增益":
 				var bonus := int(intent.get("value", 0))
 				enemy.bonus_armor += bonus
 				_log_line("%s 格挡，护甲 +%d" % [enemy.data.name, bonus])
+			"治疗", "回复":
+				var heal_value := int(intent.get("heal", intent.get("value", 0)))
+				var before_hp := enemy.hp
+				enemy.hp = mini(enemy.data.max_hp, enemy.hp + heal_value)
+				_log_line("%s 恢复 %d 点生命（%d/%d）" % [enemy.data.name, enemy.hp - before_hp, enemy.hp, enemy.data.max_hp])
+			"击退":
+				_apply_enemy_knockback(enemy)
 			"混合":
 				var target := _first_living_hero()
-				if target != null:
+				if target != null and not _target_fully_dodges(target):
 					var armor := target.data.armor + int(_hero_bonus_armor.get(target, 0))
 					var physical := maxi(0, int(intent.get("physical", 0)) - armor)
 					var magic := maxi(0, int(intent.get("arcane", 0)) - target.data.resistance)
@@ -753,6 +929,30 @@ func _on_end_turn() -> void:
 func _on_restart_pressed() -> void:
 	_start_battle(_parse_ids(_heroes_input.text), _parse_ids(_enemies_input.text))
 
+func _show_battle_result(victory: bool) -> void:
+	if _result_overlay != null and is_instance_valid(_result_overlay):
+		return
+	var panel := PanelContainer.new()
+	panel.name = "BattleResultOverlay"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.position = Vector2(600.0, 320.0)
+	panel.size = Vector2(400.0, 120.0)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.07, 0.08, 0.96)
+	style.border_color = Color(0.82, 0.60, 0.28) if victory else Color(0.72, 0.24, 0.24)
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(8)
+	panel.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.name = "ResultLabel"
+	label.text = "战斗胜利" if victory else "战斗失败"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 42)
+	panel.add_child(label)
+	add_child(panel)
+	_result_overlay = panel
+
 func _check_battle_end() -> bool:
 	if _finished:
 		return true
@@ -760,6 +960,7 @@ func _check_battle_end() -> bool:
 		_finished = true
 		_end_turn_button.disabled = true
 		_log_line("战斗胜利！")
+		_show_battle_result(true)
 		_rebuild_hand()
 		if _is_managed_battle():
 			call_deferred("_finish_managed_battle", true)
@@ -768,6 +969,7 @@ func _check_battle_end() -> bool:
 		_finished = true
 		_end_turn_button.disabled = true
 		_log_line("战斗失败：全员倒下")
+		_show_battle_result(false)
 		_rebuild_hand()
 		if _is_managed_battle():
 			call_deferred("_finish_managed_battle", false)
@@ -780,7 +982,7 @@ func _is_managed_battle() -> bool:
 func _finish_managed_battle(victory: bool) -> void:
 	if not _is_managed_battle():
 		return
-	RunManager.finish_battle(victory, SaveManager.serialize_party(party), SaveManager.get_run_gold())
+	RunManager.finish_battle(victory, SaveManager.serialize_party(party), SaveManager.get_run_gold() + _party_battle_gold())
 
 func _all_enemies_down() -> bool:
 	for enemy in enemies:
@@ -858,11 +1060,14 @@ func _refresh_all() -> void:
 		if not intents.is_empty():
 			var idx := int(_intent_index.get(enemy, 0))
 			var intent: Dictionary = intents[idx % intents.size()]
-			intent_text = "意图 %s %s" % [str(intent.get("type", "?")), str(intent.get("value", intent.get("physical", "")))]
+			var intent_value: Variant = intent.get("value", intent.get("physical", intent.get("heal", "")))
+			intent_text = "意图 %s %s" % [str(intent.get("type", "?")), str(intent_value)]
 		var enemy_buffs: Array[Dictionary] = _tag_buffs(enemy.data.tags)
 		_append_buff(enemy_buffs, "armor", enemy.bonus_armor)
 		_append_buff(enemy_buffs, "arrow", enemy.arrow_stacks)
 		_append_buff(enemy_buffs, "mark", int(_marks.get(enemy, 0)))
+		var enemy_bleed: Dictionary = _bleed.get(enemy, {})
+		_append_buff(enemy_buffs, "poison", int(enemy_bleed.get("stacks", 0)))
 		card.refresh({
 			"name": enemy.data.name,
 			"hp": enemy.hp,

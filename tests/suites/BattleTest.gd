@@ -195,7 +195,7 @@ func run(stats: Array) -> void:
 		standalone_enemy_card.free()
 		var damage_card: CardData = null
 		for card in battle_hand:
-			if not card.damage.is_empty():
+			if not card.damage.is_empty() and card.id != "poison_blade":
 				damage_card = card
 				break
 		if damage_card != null:
@@ -259,6 +259,7 @@ func run(stats: Array) -> void:
 	(managed_states[0] as Dictionary)["hp"] = 17
 	(managed_states[0] as Dictionary)["cards"] = ["backstab"]
 	SaveManager.commit_battle_victory(managed_states, 9, 2, 0, [2], [2])
+	MetaState.skill_points = {"rogue": {"backstab": 2}, "archer": {}}
 	RunManager.phase = RunManager.Phase.BATTLE
 	RunManager.battle_context = {"node_type": "elite", "node_id": 2, "node_floor": 0, "path": [2], "completed_nodes": [2]}
 	var managed_battle := battle_scene.instantiate() as Control
@@ -268,13 +269,33 @@ func run(stats: Array) -> void:
 	var managed_party_ok := false
 	if managed_party.size() == 2:
 		var managed_hero := managed_party[0] as Hero
-		managed_party_ok = managed_hero != null and managed_hero.hp == 17 and managed_hero.card_pool.size() == 1 and managed_hero.card_pool[0].id == "backstab"
-	_mark(stats, managed_party_ok, "受管战斗从存档恢复队伍生命与牌池")
+		managed_party_ok = managed_hero != null and managed_hero.hp == 17 and managed_hero.card_pool.size() == 1 and managed_hero.card_pool[0].id == "backstab" and managed_hero.get_skill_points("backstab") == 2
+	_mark(stats, managed_party_ok, "受管战斗从存档恢复队伍生命、牌池与技能点")
 	_mark(stats, managed_enemies.size() == 1 and (managed_enemies[0] as Enemy).data.id == "stone_golem", "精英节点选择对应敌人阵容")
 	managed_battle.call("dispose")
 	managed_battle.free()
+
+	RunManager.battle_context = {"node_type": "boss", "node_id": 14, "node_floor": 14, "path": [2, 14], "completed_nodes": [2]}
+	var boss_battle := battle_scene.instantiate() as Control
+	boss_battle.call("_ready")
+	var boss_party: Array = boss_battle.get("party")
+	var boss_enemies: Array = boss_battle.get("enemies")
+	var boss_enemy := boss_enemies[0] as Enemy if boss_enemies.size() == 1 else null
+	_mark(stats, boss_enemy != null and boss_enemy.data.id == "ember_warden" and boss_enemy.data.tier == "Boss" and boss_enemy.data.max_hp > 180, "首领节点使用首领敌人并进行楼层缩放")
+	if boss_enemy != null and boss_party.size() == 2:
+		boss_enemy.hp = 50
+		var intent_index: Dictionary = boss_battle.get("_intent_index")
+		intent_index[boss_enemy] = 1
+		boss_battle.call("_on_end_turn")
+		_mark(stats, boss_enemy.hp > 50, "首领治疗意图可恢复生命")
+		intent_index[boss_enemy] = 2
+		boss_battle.call("_on_end_turn")
+		_mark(stats, (boss_party[0] as Hero).row == "后排" and (boss_party[1] as Hero).row == "前排", "首领击退意图可改变角色站位")
+	boss_battle.call("dispose")
+	boss_battle.free()
 	RunManager.phase = RunManager.Phase.HUB
 	RunManager.battle_context = {}
+	MetaState.skill_points = {}
 	for test_slot in range(1, SaveManager.MAX_SLOTS + 1):
 		var test_slot_path := ProjectSettings.globalize_path(managed_dir + "/slot_%d.json" % test_slot)
 		if FileAccess.file_exists(test_slot_path):
@@ -283,3 +304,36 @@ func run(stats: Array) -> void:
 	if DirAccess.dir_exists_absolute(managed_dir_abs):
 		DirAccess.remove_absolute(managed_dir_abs)
 	SaveManager.restore_default_state()
+
+	var mechanics_battle := battle_scene.instantiate() as Control
+	mechanics_battle.call("_ready")
+	var mech_party: Array = mechanics_battle.get("party")
+	var mech_enemies: Array = mechanics_battle.get("enemies")
+	if mech_party.size() == 2 and mech_enemies.size() >= 2:
+		var mech_rogue := mech_party[0] as Hero
+		var mech_archer := mech_party[1] as Hero
+		var mech_skeleton := mech_enemies[0] as Enemy
+		var mech_golem := mech_enemies[1] as Enemy
+		var long_shot_card := Database.get_card("long_shot")
+		mech_archer.row = "后排"
+		var back_and_front_ok := bool(mechanics_battle.call("_position_allows_card", mech_archer, long_shot_card))
+		mech_archer.row = "前排"
+		var wrong_position_blocked := not bool(mechanics_battle.call("_position_allows_card", mech_archer, long_shot_card))
+		mech_archer.row = "后排"
+		_mark(stats, back_and_front_ok and wrong_position_blocked, "卡牌站位限制参与出牌校验")
+		mechanics_battle.call("_resolve_card", mech_rogue, Database.get_card("dodge"), mech_rogue)
+		var dodge_ok := bool(mechanics_battle.get("_hero_dodge_next").get(mech_rogue, false))
+		mechanics_battle.call("_on_end_turn")
+		_mark(stats, dodge_ok and not bool(mechanics_battle.get("_hero_dodge_next").get(mech_rogue, false)), "闪避准备并在受击后消耗")
+		var skeleton_hp_before: int = mech_skeleton.hp
+		mechanics_battle.call("_resolve_card", mech_rogue, Database.get_card("poison_blade"), mech_skeleton)
+		var bleed_state: Dictionary = mechanics_battle.get("_bleed").get(mech_skeleton, {})
+		_mark(stats, int(bleed_state.get("stacks", 0)) == 4, "毒刃施加流血层数")
+		mechanics_battle.call("_tick_bleed")
+		_mark(stats, mech_skeleton.hp == skeleton_hp_before - 4, "流血按层数造成真实伤害")
+		mech_archer.skill_points["volley"] = 2
+		var golem_hp_before: int = mech_golem.hp
+		mechanics_battle.call("_resolve_card", mech_archer, Database.get_card("volley"), mech_golem)
+		_mark(stats, golem_hp_before - mech_golem.hp == 45, "技能点为连射增加段数")
+	mechanics_battle.call("dispose")
+	mechanics_battle.free()

@@ -18,6 +18,7 @@ func _ready() -> void:
 	_register_card("mark", "res://data/cards/mark.tres")
 	_register_enemy("skeleton", "res://data/enemies/skeleton.tres")
 	_register_enemy("stone_golem", "res://data/enemies/stone_golem.tres")
+	_register_enemy("ember_warden", "res://data/enemies/ember_warden.tres")
 	_register_equipment("rusty_dagger", "res://data/equipment/rusty_dagger.tres")
 
 func _register_hero(id: String, path: String) -> void:

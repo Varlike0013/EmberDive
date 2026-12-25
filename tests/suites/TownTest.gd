@@ -47,13 +47,30 @@ func run(stats: Array) -> void:
 	SaveManager.load_slot(1)
 	_mark(stats, EquipmentSystem.equipped_for("rogue").has("rusty_dagger") and MetaState.equipment.is_empty() and int(MetaState.materials.get("铁锈", 0)) == 2, "锻造与装配写入存档并读档恢复")
 
+	town.call("_show_facility", "training")
+	town.call("_on_level_up_pressed")
+	_mark(stats, MetaState.get_hero_level("rogue") == 2 and MetaState.money == 70 and int(MetaState.materials.get("魂屑", 0)) == 1 and MetaState.is_card_unlocked("rogue", "pickpocket"), "训练升级消耗资源并解锁新卡牌")
+	MetaState.money = 50
+	MetaState.materials["魂屑"] = 2
+	town.call("_show_facility", "training")
+	var skill_option := town.get_node_or_null("TownActions/ActionsMargin/ActionsVBox/TrainingPanel/SkillRow/SkillCardOption") as OptionButton
+	if skill_option != null and skill_option.item_count > 0:
+		skill_option.select(0)
+	town.call("_on_add_skill_pressed")
+	_mark(stats, MetaState.get_skill_points("rogue", "backstab") == 1 and MetaState.money == 40 and int(MetaState.materials.get("魂屑", 0)) == 1, "训练加点消耗资源并提升技能点")
+	town.call("_on_training_card_toggled", 3)
+	_mark(stats, MetaState.get_loadout("rogue").has("pickpocket") and not MetaState.set_loadout("rogue", ["backstab"]), "训练界面可调整携带牌组并校验 2–4 张下限")
+	SaveManager.load_slot(1)
+	_mark(stats, MetaState.get_hero_level("rogue") == 2 and MetaState.get_skill_points("rogue", "backstab") == 1 and MetaState.get_loadout("rogue").has("pickpocket"), "等级/技能点/携带牌组写入存档并读档恢复")
+
 	MetaState.town_party.clear()
 	MetaState.town_party.append("rogue")
 	MetaState.hero_hp["rogue"] = 39
 	MetaState.hero_stress["rogue"] = 25
 	SaveManager.start_map_from_town()
 	var started_party: Array = SaveManager.get_party_states()
-	_mark(stats, started_party.size() == 1 and str((started_party[0] as Dictionary).get("id", "")) == "rogue" and int((started_party[0] as Dictionary).get("hp", 0)) == 39 and int((started_party[0] as Dictionary).get("stress", 0)) == 25, "出发队伍使用酒馆编成与旅馆恢复后的状态")
+	var started_cards: Array = (started_party[0] as Dictionary).get("cards", []) if started_party.size() == 1 else []
+	_mark(stats, started_party.size() == 1 and str((started_party[0] as Dictionary).get("id", "")) == "rogue" and int((started_party[0] as Dictionary).get("hp", 0)) == 39 and int((started_party[0] as Dictionary).get("stress", 0)) == 25 and started_cards.has("pickpocket"), "出发队伍使用酒馆编成、旅馆恢复状态与携带牌组")
 
 	town.free()
 	for test_slot in range(1, SaveManager.MAX_SLOTS + 1):

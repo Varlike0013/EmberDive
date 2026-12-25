@@ -4,6 +4,7 @@ const FACILITY_INFO := {
 	"inn": "旅馆\n\n在这里休整队伍，恢复角色生命与压力。\n当前旅馆等级：%d",
 	"tavern": "酒馆\n\n在这里选择出战队伍、招募同伴。\n当前已解锁角色：%s",
 	"blacksmith": "铁匠铺\n\n在这里查看材料背包、锻造与装配装备。\n当前持有金币：%d",
+	"training": "训练与编成\n\n提升角色等级解锁新卡牌，消耗资源给技能加点，并选择本局携带的 2–4 张牌。",
 }
 
 const INN_REST_COST := 10
@@ -39,6 +40,15 @@ var _equip_button: Button
 var _equipment_label: Label
 var _action_status_label: Label
 var _material_filter_index: int = 0
+var _training_button: Button
+var _training_panel: Control
+var _training_hero_option: OptionButton
+var _level_up_button: Button
+var _training_info_label: Label
+var _training_card_buttons: Array[Button] = []
+var _skill_card_option: OptionButton
+var _add_skill_button: Button
+var _selected_hero_id: String = "rogue"
 
 func _ready() -> void:
 	_slot_info_label = get_node_or_null("SlotInfoLabel") as Label
@@ -67,6 +77,19 @@ func _ready() -> void:
 	_equip_button = get_node_or_null(actions_root + "/BlacksmithPanel/EquipButton") as Button
 	_equipment_label = get_node_or_null(actions_root + "/BlacksmithPanel/EquipmentLabel") as Label
 	_action_status_label = get_node_or_null(actions_root + "/ActionStatusLabel") as Label
+	_training_button = get_node_or_null("FacilityRow/TrainingButton") as Button
+	_training_panel = get_node_or_null(actions_root + "/TrainingPanel") as Control
+	_training_hero_option = get_node_or_null(actions_root + "/TrainingPanel/HeroOption") as OptionButton
+	_level_up_button = get_node_or_null(actions_root + "/TrainingPanel/LevelUpButton") as Button
+	_training_info_label = get_node_or_null(actions_root + "/TrainingPanel/InfoLabel") as Label
+	_skill_card_option = get_node_or_null(actions_root + "/TrainingPanel/SkillRow/SkillCardOption") as OptionButton
+	_add_skill_button = get_node_or_null(actions_root + "/TrainingPanel/SkillRow/AddSkillButton") as Button
+	_training_card_buttons.clear()
+	for card_index in range(1, 5):
+		var card_button := get_node_or_null(actions_root + "/TrainingPanel/CardRow/CardButton%d" % card_index) as Button
+		if card_button != null:
+			card_button.pressed.connect(_on_training_card_toggled.bind(card_index - 1))
+			_training_card_buttons.append(card_button)
 
 	for hero_id in ["rogue", "archer"]:
 		var button_name := "RogueButton" if hero_id == "rogue" else "ArcherButton"
@@ -81,6 +104,8 @@ func _ready() -> void:
 		_tavern_button.pressed.connect(func(): _show_facility("tavern"))
 	if _blacksmith_button != null:
 		_blacksmith_button.pressed.connect(func(): _show_facility("blacksmith"))
+	if _training_button != null:
+		_training_button.pressed.connect(func(): _show_facility("training"))
 	if _depart_button != null:
 		_depart_button.pressed.connect(_on_depart_pressed)
 	if _title_button != null:
@@ -93,6 +118,14 @@ func _ready() -> void:
 		_craft_button.pressed.connect(_on_craft_pressed)
 	if _equip_button != null:
 		_equip_button.pressed.connect(_on_equip_pressed)
+	if _training_hero_option != null:
+		_training_hero_option.item_selected.connect(_on_training_hero_changed)
+	if _level_up_button != null:
+		_level_up_button.pressed.connect(_on_level_up_pressed)
+	if _skill_card_option != null:
+		_skill_card_option.item_selected.connect(_on_skill_card_changed)
+	if _add_skill_button != null:
+		_add_skill_button.pressed.connect(_on_add_skill_pressed)
 	if _material_filter != null:
 		_material_filter.clear()
 		_material_filter.add_item("全部材料")
@@ -135,12 +168,15 @@ func _show_facility(facility_id: String) -> void:
 		_tavern_panel.visible = facility_id == "tavern"
 	if _blacksmith_panel != null:
 		_blacksmith_panel.visible = facility_id == "blacksmith"
+	if _training_panel != null:
+		_training_panel.visible = facility_id == "training"
 	_refresh_all_panels()
 
 func _refresh_all_panels() -> void:
 	_refresh_inn_panel()
 	_refresh_tavern_panel()
 	_refresh_blacksmith_panel()
+	_refresh_training_panel()
 
 func _unlocked_names_text() -> String:
 	var names: Array[String] = []
@@ -387,6 +423,162 @@ func _on_equip_pressed() -> void:
 	_write_meta()
 	_refresh_all_panels()
 	_set_action_status("已将 %s 装备给 %s。" % [item_name, (Database.heroes.get(hero_id) as HeroData).name])
+
+func _training_hero_ids() -> Array[String]:
+	var hero_ids: Array[String] = []
+	for hero_id in MetaState.unlocked_heroes:
+		if Database.heroes.has(hero_id):
+			hero_ids.append(hero_id)
+	return hero_ids
+
+func _selected_training_hero_id() -> String:
+	var hero_ids := _training_hero_ids()
+	if hero_ids.is_empty():
+		return ""
+	if _training_hero_option != null and _training_hero_option.item_count > 0:
+		var selected_index := clampi(_training_hero_option.selected, 0, hero_ids.size() - 1)
+		return hero_ids[selected_index]
+	return hero_ids[0]
+
+func _selected_skill_card_id(hero_id: String) -> String:
+	var unlocked := MetaState.unlocked_cards_for_hero(hero_id)
+	if unlocked.is_empty() or _skill_card_option == null or _skill_card_option.item_count <= 0:
+		return ""
+	var index := clampi(_skill_card_option.selected, 0, unlocked.size() - 1)
+	return unlocked[index]
+
+func _refresh_training_panel() -> void:
+	MetaState.ensure_loadouts()
+	var hero_ids := _training_hero_ids()
+	if _training_hero_option != null:
+		var desired_hero := _selected_hero_id
+		if not hero_ids.has(desired_hero) and not hero_ids.is_empty():
+			desired_hero = hero_ids[0]
+		_training_hero_option.clear()
+		for hero_id in hero_ids:
+			var data := Database.heroes[hero_id] as HeroData
+			_training_hero_option.add_item("%s Lv.%d" % [data.name, MetaState.get_hero_level(hero_id)])
+		if _training_hero_option.item_count > 0:
+			_training_hero_option.select(maxi(0, hero_ids.find(desired_hero)))
+	var hero_id := _selected_training_hero_id()
+	_selected_hero_id = hero_id
+	if hero_id.is_empty():
+		return
+	var data := Database.heroes[hero_id] as HeroData
+	var level := MetaState.get_hero_level(hero_id)
+	var loadout := MetaState.get_loadout(hero_id)
+	if _training_info_label != null:
+		var loadout_parts: Array[String] = []
+		for card_id in loadout:
+			var card := Database.get_card(card_id)
+			if card != null:
+				loadout_parts.append(card.name)
+		if level >= MetaState.MAX_HERO_LEVEL:
+			_training_info_label.text = "%s Lv.%d（已满级） · 技能上限 %d 点\n携带牌组（%d/%d）：%s" % [data.name, level, MetaState.skill_point_cap(hero_id), loadout.size(), data.carry_max, "、".join(loadout_parts)]
+		else:
+			_training_info_label.text = "%s Lv.%d · 技能上限 %d 点\n升级消耗：%s\n携带牌组（%d/%d）：%s" % [data.name, level, MetaState.skill_point_cap(hero_id), MetaState.level_up_cost_text(hero_id), loadout.size(), data.carry_max, "、".join(loadout_parts)]
+	if _level_up_button != null:
+		_level_up_button.disabled = not MetaState.can_level_up_hero(hero_id)
+		_level_up_button.text = "已满级" if level >= MetaState.MAX_HERO_LEVEL else "升级角色（%s）" % MetaState.level_up_cost_text(hero_id)
+	var all_cards := MetaState.all_cards_for_hero(hero_id)
+	for index in range(_training_card_buttons.size()):
+		var button := _training_card_buttons[index]
+		if index >= all_cards.size():
+			button.disabled = true
+			button.set_pressed_no_signal(false)
+			button.text = "—"
+			continue
+		var card_id := str(all_cards[index])
+		var card := Database.get_card(card_id)
+		var unlocked := MetaState.is_card_unlocked(hero_id, card_id)
+		button.disabled = not unlocked
+		button.set_pressed_no_signal(loadout.has(card_id))
+		if card != null:
+			var points := MetaState.get_skill_points(hero_id, card_id)
+			if unlocked:
+				button.text = "%s\n%s · %d/%d" % [card.name, "携带" if loadout.has(card_id) else "未带", points, MetaState.skill_point_cap(hero_id)]
+				button.tooltip_text = "解锁等级 %d · 每点加成 +%d" % [card.unlock_level, card.mastery_per_point]
+			else:
+				button.text = "%s\n需 Lv.%d" % [card.name, card.unlock_level]
+				button.tooltip_text = "角色达到 %d 级解锁" % card.unlock_level
+	if _skill_card_option != null:
+		var previous_skill_card := _selected_skill_card_id(hero_id)
+		var unlocked_cards := MetaState.unlocked_cards_for_hero(hero_id)
+		_skill_card_option.clear()
+		for card_id in unlocked_cards:
+			var card := Database.get_card(card_id)
+			if card != null:
+				_skill_card_option.add_item("%s  %d/%d" % [card.name, MetaState.get_skill_points(hero_id, card_id), MetaState.skill_point_cap(hero_id)])
+		if _skill_card_option.item_count > 0:
+			_skill_card_option.select(maxi(0, unlocked_cards.find(previous_skill_card)))
+	if _add_skill_button != null:
+		var selected_card := _selected_skill_card_id(hero_id)
+		var cost := MetaState.skill_point_cost()
+		_add_skill_button.text = "加点（金币 %d + 魂屑 %d）" % [int(cost.get("gold", 0)), int(cost.get("魂屑", 0))]
+		_add_skill_button.disabled = selected_card.is_empty() or not MetaState.can_spend_skill_point(hero_id, selected_card)
+
+func _on_training_hero_changed(_index: int) -> void:
+	_selected_hero_id = _selected_training_hero_id()
+	_refresh_training_panel()
+
+func _on_training_card_toggled(index: int) -> void:
+	var hero_id := _selected_training_hero_id()
+	if hero_id.is_empty():
+		return
+	var all_cards := MetaState.all_cards_for_hero(hero_id)
+	if index < 0 or index >= all_cards.size():
+		return
+	var card_id := str(all_cards[index])
+	var card := Database.get_card(card_id)
+	var card_name := card.name if card != null else card_id
+	if MetaState.toggle_loadout_card(hero_id, card_id):
+		_write_meta()
+		_refresh_header()
+		_set_action_status("%s 的携带牌组：%s" % [(Database.heroes[hero_id] as HeroData).name, "、".join(_loadout_names(hero_id))])
+	else:
+		var data := Database.heroes[hero_id] as HeroData
+		_set_action_status("无法调整「%s」：牌组需保持 %d–%d 张已解锁卡牌。" % [card_name, data.carry_min, data.carry_max])
+	_refresh_all_panels()
+
+func _loadout_names(hero_id: String) -> Array[String]:
+	var names: Array[String] = []
+	for card_id in MetaState.get_loadout(hero_id):
+		var card := Database.get_card(card_id)
+		if card != null:
+			names.append(card.name)
+	return names
+
+func _on_level_up_pressed() -> void:
+	var hero_id := _selected_training_hero_id()
+	if hero_id.is_empty():
+		return
+	var data := Database.heroes[hero_id] as HeroData
+	if MetaState.level_up_hero(hero_id):
+		_write_meta()
+		_refresh_header()
+		_refresh_all_panels()
+		_set_action_status("%s 升级到 Lv.%d。" % [data.name, MetaState.get_hero_level(hero_id)])
+	else:
+		_set_action_status("无法升级：已满级，或金币/魂屑不足。")
+
+func _on_skill_card_changed(_index: int) -> void:
+	_refresh_training_panel()
+
+func _on_add_skill_pressed() -> void:
+	var hero_id := _selected_training_hero_id()
+	if hero_id.is_empty():
+		return
+	var card_id := _selected_skill_card_id(hero_id)
+	if card_id.is_empty():
+		return
+	var card := Database.get_card(card_id)
+	if MetaState.spend_skill_point(hero_id, card_id):
+		_write_meta()
+		_refresh_header()
+		_refresh_all_panels()
+		_set_action_status("「%s」技能加点成功（%d/%d）。" % [card.name, MetaState.get_skill_points(hero_id, card_id), MetaState.skill_point_cap(hero_id)])
+	else:
+		_set_action_status("无法加点：未解锁、已达上限，或金币/魂屑不足。")
 
 func _write_meta() -> void:
 	if SaveManager.active_slot >= 1:

@@ -206,13 +206,15 @@ text, watermark, card frame, border, blurry, extra limbs
 - **代码结构**：手牌区、手牌卡、详情卡、标签行、Buff 图标、角色卡、敌人卡分别是 `scenes/Battle/HandZone.tscn`、`HandCard.tscn`、`HandCardInfo.tscn`、`TagLine.tscn`、`BuffIcon.tscn`、`HeroCard.tscn`、`EnemyCard.tscn` 独立场景（各带同名脚本），可在编辑器中单独打开，也可在自测里 `instantiate()` 后单卡验证。
 - **测试结构**：`tests/TestSuite.gd` 提供统一断言基类；`tests/suites/` 按场景拆分为 `RulesTest.gd`、`BattleTest.gd`、`MapTest.gd`、`TownTest.gd`、`SaveFlowTest.gd`，各自可单独执行。`tests/FullGameTest.gd` 运行全部 suite 并追加“新游戏→城镇→MAP→存档重载→对局结算”端到端流程。`tests/TestRunner.gd` 默认跑 full，也支持 `-- --suite=rules|battle|map|town|save|full` 单独运行；headless 启动 `Main.tscn` 仍会自动跑测试并退出。
 - **标题与存档**：`scenes/Title/TitleScreen.tscn` 是游戏入口（`Main.tscn` 非 headless 时跳转过去），提供新游戏、继续游戏选档、设置、退出。`autoload/SaveManager.gd` 管理最多 3 个存档槽（`user://saves/slot_N.json`）：“新游戏”自动使用首个空槽，三槽全满时只提示不覆盖；继续游戏打开 3 槽列表，按状态跳转城镇或 MAP。设置（主音量、全屏）写入 `user://settings.cfg`。新游戏初始给 20 金币与基础材料，便于直接体验城镇设施。
-- **城镇**：`scenes/Town/TownScene.tscn` 包含旅馆、酒馆、铁匠铺三个可点击设施入口与右侧操作面板，以及“出发 · 前往地图”和“返回标题”。
+- **城镇**：`scenes/Town/TownScene.tscn` 包含旅馆、酒馆、铁匠铺、训练/编成四个可点击设施入口与右侧操作面板，以及“出发 · 前往地图”和“返回标题”。
   - **旅馆**：花费金币恢复角色生命并降低压力，恢复量受旅馆等级影响；可消耗金币 + 铁锈升级旅馆（最高 3 级）。
   - **酒馆**：从已解锁角色中选择 1–4 人出战队伍，编成会用于下一次出发；招募区显示当前已解锁角色与后续解锁提示。
   - **铁匠铺**：材料背包展示 5 种材料并支持分类筛选；可消耗金币/材料锻造 `rusty_dagger`（`data/equipment/rusty_dagger.tres`），并把背包装备装配到角色装备槽（槽位数来自 `HeroData.equip_slots`，共鸣效果留到 P6）。`systems/EquipmentSystem.gd` 负责锻造与装配校验。
-  - 城镇所有操作立即写入当前存档槽；读档恢复金币、材料、旅馆等级、角色 HP/压力、编队与装备槽位。
+  - **训练/编成**：角色升级消耗金币+魂屑并解锁 `unlock_level` 卡牌；技能加点消耗金币+魂屑（上限 `min(等级,3)`）；可为每个角色选择 2–4 张已解锁卡牌作为本局携带牌组（`MetaState.hero_loadouts`），出发时写入队伍牌池。
+  - 城镇所有操作立即写入当前存档槽；读档恢复金币、材料、旅馆等级、角色 HP/压力/等级/技能点/携带牌组、编队与装备槽位。
 - **对局状态（P1）**：`SaveManager` 的 `run` 保存地图种子/路径/已完成节点、局内金币与队伍运行时状态（HP/AP/压力/站位/牌池/盗贼金币）；进入战斗后不写存档。战斗胜利后通过 `SaveManager.commit_battle_victory()` 提交队伍状态、牌池、金币与节点完成，再回 MAP；读档可恢复完整对局状态。
-- **MAP / 战斗 / 奖励流转**：`scenes/Map/MapScene.tscn` 在存档模式下隐藏“重新生成”，显示“返回城镇”可主动撤离；从存档恢复种子、路径与已完成节点。选择战斗/精英/首领节点时不覆盖 MAP 存档，而是带上下文进入 `BattleScene`；普通/精英胜利进入 `scenes/Reward/RewardScene.tscn` 领取金币与三选一卡牌（按队伍角色过滤）后写档回 MAP，首领胜利/失败结算奖励并回城镇。非战斗节点当前直接完成并写档。战斗场景不写存档，因此战斗中退出不会覆盖上次 MAP 状态。
+- **MAP / 战斗 / 奖励流转**：`scenes/Map/MapScene.tscn` 在存档模式下隐藏“重新生成”，显示“返回城镇”可主动撤离；从存档恢复种子、路径与已完成节点。选择战斗/精英/首领节点时不覆盖 MAP 存档，而是带上下文进入 `BattleScene`；普通/精英胜利进入 `scenes/Reward/RewardScene.tscn` 领取金币与三选一卡牌（只从队伍角色已解锁卡牌中抽取，重复卡牌扩充本局牌池）后写档回 MAP，首领胜利/失败结算奖励并回城镇。非战斗节点当前直接完成并写档。战斗场景不写存档，因此战斗中退出不会覆盖上次 MAP 状态。
+- **战斗内容（P3）**：`BattleScene` 按节点类型/楼层选择并缩放敌人：普通 `skeleton`、精英 `stone_golem`、Boss `ember_warden`（`data/enemies/ember_warden.tres`，含治疗/击退/混合意图）；支持站位限制、射程/目标校验、流血持续伤害、闪避一次受击、标记每层增伤、连射按技能点增加段数，并显示战斗结果面板。卡牌效果与 `docs/CARDS.md` 对齐，技能点通过 `EffectSystem` 参与伤害/护甲/金钱/标记/段数计算。
 - **随机地图**：`scenes/Map/` 提供类似杀戮尖塔的分层随机地图。`MapGenerator.gd` 按种子生成 15 层节点图：起始战斗层、随机战斗/事件/商店/休息/精英层、倒数第二层休息、终点唯一首领；连线只连接相邻层且保证所有节点可达。`MapScene.tscn` 可 F6 独立预览，使用垂直滚动条浏览全部楼层，层间距固定为 `floor_spacing`（默认 110）；点击可达节点推进路径并高亮已走路线。
 - **队形与距离**：我方按“后排在左、前排靠右”排列，敌方按“前排在左、后排靠右”排列，因此盗贼位于弓手右侧且更靠近敌方。距离按距中点的排位计算：前排 1、后排 2，双方相加得到实际距离。
 - **F6 预览**：`HandCardInfo.tscn` 单独运行时加载示例卡并居中显示；`HandCard.tscn` 单独运行时显示原生手牌卡；`HandZone.tscn` 单独运行时铺满视口并放入 5 张手牌卡示例；`scenes/Map/MapScene.tscn` 单独运行时显示随机地图。

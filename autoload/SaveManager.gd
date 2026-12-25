@@ -272,7 +272,7 @@ func reward_card_options(party_states: Array, count: int = 3) -> Array[String]:
 	var candidates: Array[String] = []
 	for card_key in Database.cards.keys():
 		var card := Database.cards[card_key] as CardData
-		if card != null and owner_ids.has(card.owner_hero_id):
+		if card != null and owner_ids.has(card.owner_hero_id) and int(card.unlock_level) <= MetaState.get_hero_level(card.owner_hero_id):
 			candidates.append(str(card.id))
 	candidates.sort()
 	var rng := RandomNumberGenerator.new()
@@ -429,7 +429,7 @@ func _default_party_states(hero_ids_override: Array = []) -> Array:
 		if data == null:
 			continue
 		var card_ids: Array[String] = []
-		for card_id in data.cards:
+		for card_id in MetaState.get_loadout(hero_id):
 			card_ids.append(str(card_id))
 		var hp := clampi(int(MetaState.hero_hp.get(hero_id, data.max_hp)), 1, data.max_hp)
 		var stress := clampi(int(MetaState.hero_stress.get(hero_id, 0)), 0, data.stress_cap)
@@ -478,6 +478,7 @@ func _snapshot_meta() -> Dictionary:
 		"town_party": MetaState.town_party.duplicate(),
 		"unlocked_heroes": MetaState.unlocked_heroes.duplicate(),
 		"hero_equipment": MetaState.hero_equipment.duplicate(true),
+		"hero_loadouts": MetaState.hero_loadouts.duplicate(true),
 		"skill_points": MetaState.skill_points.duplicate(true),
 	}
 
@@ -530,6 +531,8 @@ func _apply_meta(meta: Variant) -> void:
 				for item in slotted:
 					slots.append(str(item))
 			MetaState.hero_equipment[str(hero_id)] = slots
+	MetaState.hero_loadouts = (data.get("hero_loadouts", {}) as Dictionary).duplicate(true) if data.get("hero_loadouts", {}) is Dictionary else {}
+	MetaState.ensure_loadouts()
 	MetaState.skill_points = (data.get("skill_points", {}) as Dictionary).duplicate(true) if data.get("skill_points", {}) is Dictionary else {}
 
 func _default_meta_hp() -> Dictionary:
@@ -555,6 +558,8 @@ func _reset_meta() -> void:
 		MetaState.unlocked_heroes.append(str(hero_id))
 		MetaState.town_party.append(str(hero_id))
 	MetaState.hero_equipment = {"rogue": [], "archer": []}
+	MetaState.hero_loadouts = {}
+	MetaState.ensure_loadouts()
 	MetaState.skill_points = {}
 
 func _ensure_dir() -> void:

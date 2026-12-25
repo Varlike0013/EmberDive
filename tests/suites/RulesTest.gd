@@ -60,3 +60,26 @@ func run(stats: Array) -> void:
 	_mark(stats, hero.ap == 5, "行动点累积上限 5")
 	hero.gain_stress(150)
 	_mark(stats, hero.stress == 100, "压力上限 100")
+
+	var saved_levels := MetaState.hero_levels.duplicate(true)
+	var saved_loadouts := MetaState.hero_loadouts.duplicate(true)
+	var saved_skill_points := MetaState.skill_points.duplicate(true)
+	MetaState.hero_levels = {"rogue": 1, "archer": 1}
+	MetaState.hero_loadouts = {}
+	MetaState.skill_points = {}
+	_mark(stats, MetaState.is_card_unlocked("archer", "long_shot") and not MetaState.is_card_unlocked("archer", "mark"), "角色等级控制卡牌解锁")
+	MetaState.hero_levels["archer"] = 2
+	_mark(stats, MetaState.is_card_unlocked("archer", "pierce") and not MetaState.is_card_unlocked("archer", "mark"), "升级后解锁对应等级卡牌")
+	MetaState.ensure_loadouts()
+	var archer_loadout := MetaState.get_loadout("archer")
+	_mark(stats, archer_loadout.size() == 3 and archer_loadout.has("long_shot") and archer_loadout.has("volley") and archer_loadout.has("pierce") and not archer_loadout.has("mark"), "默认携带牌组由已解锁卡牌组成")
+	_mark(stats, not MetaState.toggle_loadout_card("archer", "mark"), "未解锁卡牌不能加入携带牌组")
+	MetaState.hero_levels["rogue"] = 2
+	MetaState.add_skill_point("rogue", "backstab")
+	MetaState.add_skill_point("rogue", "backstab")
+	var no_point_damage := EffectSystem.resolve_damage(rogue, backstab, Enemy.new(skeleton_data), 0)
+	var two_point_damage := EffectSystem.resolve_damage(rogue, backstab, Enemy.new(skeleton_data), 2)
+	_mark(stats, two_point_damage == no_point_damage + 8 and MetaState.get_skill_points("rogue", "backstab") == 2, "技能加点按每点加成参与基础伤害")
+	MetaState.hero_levels = saved_levels
+	MetaState.hero_loadouts = saved_loadouts
+	MetaState.skill_points = saved_skill_points

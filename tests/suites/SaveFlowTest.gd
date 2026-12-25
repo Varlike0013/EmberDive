@@ -26,7 +26,7 @@ func run(stats: Array) -> void:
 	SaveManager.load_slot(1)
 	SaveManager.start_map_from_town()
 	var initial_party: Array = SaveManager.get_party_states()
-	_mark(stats, initial_party.size() == 2 and int((initial_party[0] as Dictionary).get("hp", 0)) == 52 and ((initial_party[0] as Dictionary).get("cards", []) as Array).size() == 4, "出发时生成初始队伍状态与牌池")
+	_mark(stats, initial_party.size() == 2 and int((initial_party[0] as Dictionary).get("hp", 0)) == 52 and ((initial_party[0] as Dictionary).get("cards", []) as Array).size() == 3 and not ((initial_party[0] as Dictionary).get("cards", []) as Array).has("pickpocket"), "出发时生成初始队伍状态与已解锁牌池")
 	(initial_party[0] as Dictionary)["hp"] = 17
 	(initial_party[0] as Dictionary)["cards"] = ["backstab"]
 	var reward_options := SaveManager.reward_card_options(initial_party, 3)
@@ -44,6 +44,14 @@ func run(stats: Array) -> void:
 		if str((entry as Dictionary).get("id", "")) == reward_owner and (entry as Dictionary).get("cards", []).has(picked_card):
 			reward_added = true
 	_mark(stats, reward_added, "奖励卡牌加入对应角色牌池")
+	var states_duplicate := SaveManager.apply_reward_card(states_with_reward, picked_card)
+	var duplicate_ok := false
+	for index in range(states_with_reward.size()):
+		if str((states_with_reward[index] as Dictionary).get("id", "")) == reward_owner:
+			var before_cards: Array = (states_with_reward[index] as Dictionary).get("cards", [])
+			var after_cards: Array = (states_duplicate[index] as Dictionary).get("cards", [])
+			duplicate_ok = after_cards.size() == before_cards.size() + 1 and after_cards.count(picked_card) == before_cards.count(picked_card) + 1
+	_mark(stats, duplicate_ok, "重复奖励卡牌只扩充本局牌池")
 	SaveManager.commit_battle_victory(states_with_reward, 15, 7, 4, [1, 7], [1, 7])
 	SaveManager.load_slot(1)
 	var committed_run: Dictionary = SaveManager.get_run_state()
